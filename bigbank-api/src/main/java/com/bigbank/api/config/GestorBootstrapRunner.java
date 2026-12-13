@@ -6,6 +6,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
+import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 
 import java.util.Locale;
@@ -14,6 +15,7 @@ import java.util.Locale;
  * Executa o cadastro inicial opcional de um gestor via variáveis de ambiente quando habilitado.
  */
 @Component
+@Order(10)
 public class GestorBootstrapRunner implements ApplicationRunner {
 
     private static final Logger LOG = LoggerFactory.getLogger(GestorBootstrapRunner.class);

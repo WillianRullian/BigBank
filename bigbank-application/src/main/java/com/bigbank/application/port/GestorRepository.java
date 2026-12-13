@@ -14,4 +14,6 @@ public interface GestorRepository {
     Optional<Gestor> buscarPorLogin(String login);
 
     boolean existePorLogin(String login);
+
+    boolean existePorMatriculaFuncional(String matriculaFuncional);
 }

@@ -55,6 +55,11 @@ public class GestorRepositoryAdapter implements GestorRepository {
         return jpaRepository.existsByLogin(login);
     }
 
+    @Override
+    public boolean existePorMatriculaFuncional(String matriculaFuncional) {
+        return jpaRepository.existsByMatriculaFuncional(matriculaFuncional);
+    }
+
     private static Gestor toDomain(GestorJpaEntity entity) {
         return new Gestor(
                 entity.getId(),

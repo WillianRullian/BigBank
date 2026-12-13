@@ -8,7 +8,8 @@ import java.util.List;
 public record BigBankProperties(
         Security security,
         Bootstrap bootstrap,
-        Cors cors
+        Cors cors,
+        Seed seed
 ) {
 
     public record Security(Jwt jwt) {
@@ -28,5 +29,30 @@ public record BigBankProperties(
     }
 
     public record Cors(List<String> allowedOrigins) {
+    }
+
+    public record Seed(
+            boolean enabled,
+            Admin admin,
+            ClienteDemo cliente
+    ) {
+        public record Admin(
+                String matricula,
+                String nome,
+                String login,
+                String senha
+        ) {
+        }
+
+        public record ClienteDemo(
+                String nome,
+                String cpf,
+                String dataNascimento,
+                String endereco,
+                String telefone,
+                String email,
+                String senha
+        ) {
+        }
     }
 }

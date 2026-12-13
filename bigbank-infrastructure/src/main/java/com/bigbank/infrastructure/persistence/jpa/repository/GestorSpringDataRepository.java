@@ -11,4 +11,6 @@ public interface GestorSpringDataRepository extends JpaRepository<GestorJpaEntit
     Optional<GestorJpaEntity> findByLogin(String login);
 
     boolean existsByLogin(String login);
+
+    boolean existsByMatriculaFuncional(String matriculaFuncional);
 }

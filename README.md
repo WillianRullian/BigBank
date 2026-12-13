@@ -48,6 +48,25 @@ BIGBANK_BOOTSTRAP_SENHA=uma-senha-forte
 
 Depois use `POST /api/v1/auth/login`. Em produção, defina também `BIGBANK_JWT_SECRET` (mínimo 32 bytes) e `BIGBANK_DB_URL`/`BIGBANK_DB_USER`/`BIGBANK_DB_PASSWORD` para PostgreSQL.
 
+### Ambiente de desenvolvimento com dados de teste (perfil `dev`)
+
+O seed automático de dados de teste fica **desabilitado por padrão** e é **bloqueado no perfil `prod`**. Para subir a API localmente já populada de forma idempotente com um gestor administrador, um cliente de teste e uma carteira bancária de exemplo, execute com o perfil `dev`:
+
+```bash
+./mvnw -pl bigbank-api -am spring-boot:run -Dspring-boot.run.profiles=dev
+```
+
+Credenciais padrão do perfil `dev` (todas sobrescrevíveis via variáveis de ambiente `BIGBANK_SEED_*`):
+
+| Perfil | Identificador (`POST /api/v1/auth/login`) | Senha |
+| :--- | :--- | :--- |
+| `GESTOR` (Admin) | `admin.bigbank` | `Admin@BigBank2026` |
+| `CLIENTE` (Demo) | `teste@bigbank.dev` ou CPF `52998224725` | `Teste@BigBank2026` |
+
+Dados provisionados para o cliente de teste (`Maria Clara Teste`):
+- **Contas e extrato**: Conta Corrente (cheque especial R$ 2.500,00, taxa R$ 29,90) e Conta Poupança (rendimento 0,50%/mês, dia 10), com depósitos, saque (com tarifa de 0,2%), transferência entre contas, cobrança de taxa de manutenção e pagamento parcial de fatura.
+- **Produtos bancários**: Cartão de Crédito (limite R$ 8.000,00 com compras e pagamento parcial), Empréstimo (R$ 10.000,00 em 24x a 2,50%/mês com 2 parcelas pagas), Investimento (`Tesouro Selic 2029` – R$ 3.500,00) e Seguro (`Seguro Vida e Proteção Financeira` – cobertura R$ 150.000,00).
+
 ## Endpoints principais
 
 - `POST /api/v1/auth/login`
