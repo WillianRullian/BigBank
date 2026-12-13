@@ -1,81 +1,61 @@
-# Big Bank AP2
+# BigBank
 
-## 📝 Descrição
+Refatoração em **Java 24** do sistema bancário acadêmico [BigBankAP2](https://github.com/victorsranjos/BigBankAP2) (UESB – Algoritmo e Programação 2). O código original (JavaFX + arquivos `.dat`) está preservado na branch [`legacy`](../../tree/legacy).
 
-**Big Bank AP2** é um sistema de software desktop para gestão de informações bancárias, desenvolvido como projeto final para a disciplina de Algoritmo e Programação 2. A aplicação permite a administração centralizada e eficiente de dados de clientes, contas e produtos financeiros, como cartões de crédito, empréstimos e investimentos.
+## O que mudou
 
-O sistema foi construído em Java, com interface gráfica utilizando JavaFX e persistência de dados em arquivos locais, simulando o ambiente operacional de uma agência bancária.
+| Antes (`legacy`) | Agora |
+| :--- | :--- |
+| JavaFX + NetBeans/Ant | API REST (Spring Boot) + Maven Wrapper, pronta para VS Code |
+| `double` para dinheiro | `BigDecimal` com `HALF_EVEN` (`Dinheiro`, `TaxaPercentual`) |
+| Serialização `.dat` | SQL com Flyway (H2 em dev, PostgreSQL em produção) |
+| Login `admin`/`admin`, senha em texto puro | JWT + BCrypt, perfis `GESTOR` e `CLIENTE` |
+| Tabela Price com bug de precedência | Fórmula correta, validada por teste (1000 a 5% em 12x = 112,83) |
+| Cartão com dupla dedução de limite | `limiteTotal` imutável, `faturaAtual` controlada |
+| Histórico como `List<String>` | Ledger de `Transacao` com saldo anterior/posterior |
+| CPF sem dígitos verificadores | Validação mod-11 completa |
+| Lógica nos controllers | Arquitetura hexagonal em módulos Maven |
 
-Este projeto foi desenvolvido por:
-* Victor Samir Ribeiro dos Anjos
-* João Kassio Ferreira Santos Muniz
-* Pedro Damasceno do Prado Cabral
-* Willian Rulian Ferreira dos Anjos
+## Arquitetura
 
-Para a disciplina de Algoritmo e Programação 2, lecionada pela Profª. Maísa Soares dos Santos Lopes, na Universidade Estadual do Sudoeste da Bahia (UESB).
+```
+bigbank-domain          regras de negócio puras (sem framework)
+bigbank-application     casos de uso e portas (repositórios, hasher, transações)
+bigbank-infrastructure  JPA, Flyway, BCrypt, adaptadores das portas
+bigbank-api             Spring Boot: REST, JWT, RFC 9457, OpenAPI
+```
 
----
+## Como executar
 
-## ✨ Funcionalidades Principais
+Pré-requisito: **JDK 24** (`JAVA_HOME` apontando para ele).
 
-O sistema oferece uma gama de funcionalidades para a gestão bancária:
+```bash
+./mvnw clean test          # roda todos os testes
+./mvnw -pl bigbank-api -am spring-boot:run
+```
 
-* **Autenticação de Usuário**:
-    * Tela de login para acesso ao sistema (credenciais fixas: `admin`/`admin`).
+Swagger UI: http://localhost:8080/swagger-ui.html
 
-* **Gestão de Clientes (CRUD Completo)**:
-    * Adicionar, editar e visualizar clientes com dados como nome, CPF, data de nascimento, etc.
-    * Validação de CPF para evitar duplicidade e garantir formato válido.
-    * Exclusão de clientes em cascata: ao remover um cliente, todas as suas contas e produtos associados são excluídos automaticamente.
+### Primeiro acesso
 
-* **Gestão de Contas Bancárias**:
-    * Criação de **Conta Corrente** e **Conta Poupança** para clientes cadastrados.
-    * Ações de depósito e saque, com regras específicas para cada tipo de conta (ex: cheque especial na conta corrente).
-    * Aplicação de rendimentos para la Conta Poupança e taxas para a Conta Corrente.
+Não há credencial fixa no código. Para criar o primeiro gestor, defina antes de subir a API:
 
-* **Gestão de Produtos Financeiros**:
-    * Contratação de produtos para clientes, como **Cartão de Crédito**, **Empréstimos**, **Seguros** e **Investimentos**.
-    * Edição de atributos importantes dos produtos (ex: alterar limite do cartão, taxa de juros do empréstimo, etc.).
-    * Exclusão de produtos vinculados a um cliente.
+```bash
+BIGBANK_BOOTSTRAP_ENABLED=true
+BIGBANK_BOOTSTRAP_LOGIN=seu.login
+BIGBANK_BOOTSTRAP_SENHA=uma-senha-forte
+```
 
-* **Persistência de Dados**:
-    * Todas as informações são salvas em arquivos binários (`.dat`), garantindo que os dados não sejam perdidos entre as sessões.
+Depois use `POST /api/v1/auth/login`. Em produção, defina também `BIGBANK_JWT_SECRET` (mínimo 32 bytes) e `BIGBANK_DB_URL`/`BIGBANK_DB_USER`/`BIGBANK_DB_PASSWORD` para PostgreSQL.
 
----
+## Endpoints principais
 
-## 🛠️ Tecnologias Utilizadas
+- `POST /api/v1/auth/login`
+- `/api/v1/clientes`, `/api/v1/contas` (depósito, saque, transferência atômica, extrato), `/api/v1/produtos` (cartão, empréstimo, investimento, seguro)
+- `POST /api/v1/produtos/emprestimos/simulacao` (público)
 
-* **Linguagem**: Java
-* **Interface Gráfica (GUI)**: JavaFX
-* **IDE**: O projeto está configurado para o Apache NetBeans
-* **Build System**: Ant
+Clientes só acessam os próprios recursos; operações administrativas exigem `GESTOR`.
 
----
+## Autores do projeto original
 
-## 🚀 Como Executar o Projeto
-
-Para executar este projeto, você precisará ter o ambiente de desenvolvimento Java configurado.
-
-### Pré-requisitos
-
-* **JDK 24** ou superior.
-* **Apache NetBeans IDE** (versão compatível com JDK 24).
-
-### Passos para Execução
-
-1.  **Clone o repositório:**
-    ```bash
-    git clone <https://github.com/Samir21203/BigBankAP2.git>
-    ```
-
-2.  **Abra o projeto no NetBeans:**
-    * Abra o NetBeans IDE.
-    * Vá em `Arquivo > Abrir Projeto...`.
-    * Navegue até a pasta onde você clonou o repositório e selecione-a. O NetBeans reconhecerá a estrutura do projeto.
-
-3.  **Execute a aplicação:**
-    * Com o projeto aberto, localize o arquivo `src/bigbank/BigBank.java`.
-    * Clique com o botão direito sobre o arquivo e selecione `Executar Arquivo`.
-    * A tela de login da aplicação será iniciada.
-
----
+Victor Samir Ribeiro dos Anjos, João Kassio Ferreira Santos Muniz, Pedro Damasceno do Prado Cabral e Willian Rulian Ferreira dos Anjos.

@@ -1,0 +1,93 @@
+package com.bigbank.infrastructure.persistence.adapter;
+
+import com.bigbank.application.port.ClienteRepository;
+import com.bigbank.domain.model.usuario.Cliente;
+import com.bigbank.domain.valueobject.Cpf;
+import com.bigbank.domain.valueobject.Email;
+import com.bigbank.infrastructure.persistence.jpa.entity.ClienteJpaEntity;
+import com.bigbank.infrastructure.persistence.jpa.repository.ClienteSpringDataRepository;
+import org.springframework.stereotype.Repository;
+
+import java.time.Clock;
+import java.time.Instant;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+
+@Repository
+public class ClienteRepositoryAdapter implements ClienteRepository {
+
+    private final ClienteSpringDataRepository jpaRepository;
+    private final Clock clock;
+
+    public ClienteRepositoryAdapter(ClienteSpringDataRepository jpaRepository, Clock clock) {
+        this.jpaRepository = jpaRepository;
+        this.clock = clock;
+    }
+
+    @Override
+    public Cliente salvar(Cliente cliente) {
+        Instant criadoEm = jpaRepository.findById(cliente.getId())
+                .map(ClienteJpaEntity::getCriadoEm)
+                .orElseGet(() -> Instant.now(clock));
+
+        ClienteJpaEntity entity = new ClienteJpaEntity(
+                cliente.getId(),
+                cliente.getNome(),
+                cliente.getCpf().valor(),
+                cliente.getDataNascimento(),
+                cliente.getEndereco(),
+                cliente.getTelefone(),
+                cliente.getEmail().valor(),
+                cliente.getSenhaHash(),
+                cliente.isAtivo(),
+                criadoEm
+        );
+        return toDomain(jpaRepository.save(entity));
+    }
+
+    @Override
+    public Optional<Cliente> buscarPorId(UUID id) {
+        return jpaRepository.findById(id).map(ClienteRepositoryAdapter::toDomain);
+    }
+
+    @Override
+    public Optional<Cliente> buscarPorCpf(Cpf cpf) {
+        return jpaRepository.findByCpf(cpf.valor()).map(ClienteRepositoryAdapter::toDomain);
+    }
+
+    @Override
+    public Optional<Cliente> buscarPorEmail(Email email) {
+        return jpaRepository.findByEmail(email.valor()).map(ClienteRepositoryAdapter::toDomain);
+    }
+
+    @Override
+    public List<Cliente> listarTodos(boolean apenasAtivos) {
+        List<ClienteJpaEntity> lista = apenasAtivos ? jpaRepository.findAllByAtivoTrue() : jpaRepository.findAll();
+        return lista.stream().map(ClienteRepositoryAdapter::toDomain).toList();
+    }
+
+    @Override
+    public boolean existePorCpf(Cpf cpf) {
+        return jpaRepository.existsByCpf(cpf.valor());
+    }
+
+    @Override
+    public boolean existePorEmail(Email email) {
+        return jpaRepository.existsByEmail(email.valor());
+    }
+
+    private static Cliente toDomain(ClienteJpaEntity entity) {
+        return new Cliente(
+                entity.getId(),
+                entity.getNome(),
+                new Cpf(entity.getCpf()),
+                entity.getDataNascimento(),
+                entity.getEndereco(),
+                entity.getTelefone(),
+                new Email(entity.getEmail()),
+                entity.getSenhaHash(),
+                entity.isAtivo()
+        );
+    }
+}

@@ -1,0 +1,22 @@
+package com.bigbank.application.port;
+
+import com.bigbank.domain.model.conta.Conta;
+
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+
+public interface ContaRepository {
+
+    Conta salvar(Conta conta);
+
+    Optional<Conta> buscarPorId(UUID id);
+
+    Optional<Conta> buscarPorNumero(long numeroConta);
+
+    List<Conta> listarPorCliente(UUID clienteId);
+
+    List<Conta> listarTodas();
+
+    long proximoNumeroConta();
+}

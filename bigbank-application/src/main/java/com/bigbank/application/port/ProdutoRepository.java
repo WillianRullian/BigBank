@@ -1,0 +1,18 @@
+package com.bigbank.application.port;
+
+import com.bigbank.domain.model.produto.ProdutoBancario;
+
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+
+public interface ProdutoRepository {
+
+    ProdutoBancario salvar(ProdutoBancario produto);
+
+    Optional<ProdutoBancario> buscarPorId(UUID id);
+
+    List<ProdutoBancario> listarPorCliente(UUID clienteId);
+
+    List<ProdutoBancario> listarTodos();
+}

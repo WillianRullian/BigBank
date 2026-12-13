@@ -1,0 +1,91 @@
+package com.bigbank.api.exception;
+
+import com.bigbank.application.exception.AutenticacaoException;
+import com.bigbank.application.exception.ConflitoNegocioException;
+import com.bigbank.application.exception.RecursoNaoEncontradoException;
+import com.bigbank.domain.exception.LimiteExcedidoException;
+import com.bigbank.domain.exception.RegraNegocioException;
+import com.bigbank.domain.exception.SaldoInsuficienteException;
+import com.bigbank.domain.exception.ValidacaoException;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ProblemDetail;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.validation.FieldError;
+import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.RestControllerAdvice;
+
+import java.net.URI;
+import java.util.Map;
+import java.util.stream.Collectors;
+
+/**
+ * Converte exceções de domínio, aplicação e validação para respostas padronizadas RFC 9457 (Problem Details).
+ */
+@RestControllerAdvice
+public class GlobalExceptionHandler {
+
+    @ExceptionHandler(ValidacaoException.class)
+    public ProblemDetail handleValidacao(ValidacaoException ex) {
+        return criarProblem(HttpStatus.BAD_REQUEST, "Erro de validação", ex.getMessage(), "validacao");
+    }
+
+    @ExceptionHandler(MethodArgumentNotValidException.class)
+    public ProblemDetail handleBeanValidation(MethodArgumentNotValidException ex) {
+        Map<String, String> erros = ex.getBindingResult().getFieldErrors().stream()
+                .collect(Collectors.toMap(
+                        FieldError::getField,
+                        fe -> fe.getDefaultMessage() != null ? fe.getDefaultMessage() : "inválido",
+                        (a, _) -> a
+                ));
+        ProblemDetail problem = criarProblem(
+                HttpStatus.BAD_REQUEST,
+                "Dados da requisição inválidos",
+                "Um ou mais campos falharam na validação.",
+                "validacao-campos"
+        );
+        problem.setProperty("campos", erros);
+        return problem;
+    }
+
+    @ExceptionHandler(AutenticacaoException.class)
+    public ProblemDetail handleAutenticacao(AutenticacaoException ex) {
+        return criarProblem(HttpStatus.UNAUTHORIZED, "Falha de autenticação", ex.getMessage(), "autenticacao");
+    }
+
+    @ExceptionHandler(AccessDeniedException.class)
+    public ProblemDetail handleAcessoNegado(AccessDeniedException ex) {
+        return criarProblem(HttpStatus.FORBIDDEN, "Acesso negado", ex.getMessage(), "acesso-negado");
+    }
+
+    @ExceptionHandler(RecursoNaoEncontradoException.class)
+    public ProblemDetail handleNaoEncontrado(RecursoNaoEncontradoException ex) {
+        return criarProblem(HttpStatus.NOT_FOUND, "Recurso não encontrado", ex.getMessage(), "nao-encontrado");
+    }
+
+    @ExceptionHandler(ConflitoNegocioException.class)
+    public ProblemDetail handleConflito(ConflitoNegocioException ex) {
+        return criarProblem(HttpStatus.CONFLICT, "Conflito de negócio", ex.getMessage(), "conflito");
+    }
+
+    @ExceptionHandler({
+            SaldoInsuficienteException.class,
+            LimiteExcedidoException.class,
+            RegraNegocioException.class
+    })
+    public ProblemDetail handleRegraNegocio(RuntimeException ex) {
+        return criarProblem(
+                HttpStatus.UNPROCESSABLE_CONTENT,
+                "Regra de negócio violada",
+                ex.getMessage(),
+                "regra-negocio"
+        );
+    }
+
+    private static ProblemDetail criarProblem(HttpStatus status, String title, String detail, String slug) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(status, detail);
+        problem.setTitle(title);
+        problem.setType(URI.create("https://bigbank.dev/errors/" + slug));
+        return problem;
+    }
+}
