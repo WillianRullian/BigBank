@@ -40,3 +40,7 @@ data/
 # OS
 .DS_Store
 Thumbs.db
+
+# Frontend (bigbank-web)
+bigbank-web/node_modules/
+bigbank-web/dist/

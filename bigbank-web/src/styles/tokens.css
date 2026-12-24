@@ -1,0 +1,84 @@
+:root,
+[data-theme="light"] {
+  --bb-bg: #F6F7F5;
+  --bb-surface: #FFFFFF;
+  --bb-elevated: #EEF1EE;
+
+  --bb-border: rgba(17, 24, 22, 0.10);
+  --bb-border-strong: rgba(17, 24, 22, 0.28);
+
+  --bb-fg-primary: #111816;
+  --bb-fg-secondary: #43504B;
+  --bb-fg-muted: #5F6E68;
+
+  --bb-accent: #0B5D47;
+  --bb-accent-hover: #084837;
+  --bb-accent-soft: rgba(11, 93, 71, 0.08);
+  --bb-accent-fg: #FFFFFF;
+
+  --bb-accent-brass: #8F6314;
+  --bb-accent-brass-soft: rgba(143, 99, 20, 0.10);
+
+  --bb-success: #0E6B4D;
+  --bb-success-soft: rgba(14, 107, 77, 0.10);
+  --bb-danger: #B42318;
+  --bb-danger-soft: rgba(180, 35, 24, 0.09);
+  --bb-warning: #9A5B00;
+  --bb-warning-soft: rgba(154, 91, 0, 0.10);
+  --bb-info: #175CD3;
+  --bb-info-soft: rgba(23, 92, 211, 0.09);
+
+  --bb-shadow-card: 0 1px 2px rgba(17, 24, 22, 0.05);
+  --bb-shadow-overlay: 0 12px 32px rgba(17, 24, 22, 0.14);
+
+  color-scheme: light;
+}
+
+[data-theme="dark"] {
+  --bb-bg: #0F1412;
+  --bb-surface: #161D1A;
+  --bb-elevated: #1E2723;
+
+  --bb-border: rgba(235, 242, 238, 0.12);
+  --bb-border-strong: rgba(235, 242, 238, 0.30);
+
+  --bb-fg-primary: #EDF2EF;
+  --bb-fg-secondary: #A6B5AE;
+  --bb-fg-muted: #83938C;
+
+  --bb-accent: #27AB83;
+  --bb-accent-hover: #34C78E;
+  --bb-accent-soft: rgba(39, 171, 131, 0.14);
+  --bb-accent-fg: #08120F;
+
+  --bb-accent-brass: #E0B04F;
+  --bb-accent-brass-soft: rgba(224, 176, 79, 0.14);
+
+  --bb-success: #34C78E;
+  --bb-success-soft: rgba(52, 199, 142, 0.14);
+  --bb-danger: #F97066;
+  --bb-danger-soft: rgba(249, 112, 102, 0.14);
+  --bb-warning: #F5B749;
+  --bb-warning-soft: rgba(245, 183, 73, 0.14);
+  --bb-info: #60A5FA;
+  --bb-info-soft: rgba(96, 165, 250, 0.14);
+
+  --bb-shadow-card: 0 1px 2px rgba(0, 0, 0, 0.32);
+  --bb-shadow-overlay: 0 16px 40px rgba(0, 0, 0, 0.52);
+
+  color-scheme: dark;
+}
+
+:root {
+  --bb-font-display: "Plus Jakarta Sans", "Inter", system-ui, -apple-system, sans-serif;
+  --bb-font-sans: "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --bb-font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+  --bb-radius-sm: 6px;
+  --bb-radius-md: 12px;
+  --bb-radius-full: 9999px;
+
+  --bb-duration-fast: 150ms;
+  --bb-duration-normal: 220ms;
+  --bb-ease: cubic-bezier(0.2, 0, 0, 1);
+}
