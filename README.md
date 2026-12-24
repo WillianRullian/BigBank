@@ -75,6 +75,33 @@ Dados provisionados para o cliente de teste (`Maria Clara Teste`):
 
 Clientes só acessam os próprios recursos; operações administrativas exigem `GESTOR`.
 
+## Interface Web (bigbank-web)
+
+Aplicação web construída com **React 19**, **TypeScript**, **Vite**, **Tailwind CSS v4**, **TanStack Query** e **React Router**, seguindo o sistema visual *Private Banking Ledger* (`bigbank-web/DESIGN.md`) com suporte a temas claro/escuro e acessibilidade WCAG 2.2 AA.
+
+### Como executar localmente
+
+1. Suba a API com dados de teste (perfil `dev`):
+
+```bash
+./mvnw -pl bigbank-api -am spring-boot:run -Dspring-boot.run.profiles=dev
+```
+
+2. Em outro terminal, instale as dependências e inicie o frontend:
+
+```bash
+cd bigbank-web && npm install && npm run dev
+```
+
+A aplicação estará disponível em `http://localhost:5173`.
+
+### Rotas principais
+
+- `/login` — autenticação JWT (`CLIENTE` e `GESTOR`)
+- `/simulador` — simulador público de empréstimo pela Tabela Price
+- `/app` — Portal do Cliente (saldo consolidado, privacidade de valores, contas, produtos e últimas movimentações)
+- `/backoffice` — Backoffice do Gestor (indicadores executivos, distribuição por tipo e listagens paginadas de clientes e gestores ativos)
+
 ## Autores do projeto original
 
 Victor Samir Ribeiro dos Anjos, João Kassio Ferreira Santos Muniz, Pedro Damasceno do Prado Cabral e Willian Rulian Ferreira dos Anjos.

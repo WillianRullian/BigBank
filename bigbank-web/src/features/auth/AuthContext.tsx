@@ -1,3 +1,4 @@
+import { useQueryClient } from '@tanstack/react-query';
 import {
   createContext,
   useCallback,
@@ -15,6 +16,7 @@ import { ApiError } from '@/api/problemDetail';
 import type { PerfilAcesso, UsuarioAutenticado } from '@/api/types';
 
 export const SESSION_STORAGE_KEY = 'bb_session';
+const HIDE_BALANCES_STORAGE_KEY = 'bb_hide_balances';
 const EXPIRING_SOON_THRESHOLD_MS = 120_000;
 const COUNTDOWN_INTERVAL_MS = 15_000;
 
@@ -36,11 +38,13 @@ export interface AuthContextValue {
   expiresAt: string | null;
   isAuthenticated: boolean;
   isHydrating: boolean;
+  hydrationError: string | null;
   sessionExpired: boolean;
   expiringSoon: boolean;
   minutesRemaining: number | null;
   signIn: (identificador: string, senha: string) => Promise<UsuarioAutenticado>;
   signOut: () => void;
+  retryHydration: () => void;
   clearSessionNotice: () => void;
 }
 
@@ -116,6 +120,7 @@ function removeStoredSession(): void {
   }
   try {
     window.sessionStorage.removeItem(SESSION_STORAGE_KEY);
+    window.sessionStorage.removeItem(HIDE_BALANCES_STORAGE_KEY);
   } catch {
     // Ignore storage access restrictions.
   }
@@ -154,6 +159,7 @@ function loadInitialSession(): StoredSession | null {
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {
+  const queryClient = useQueryClient();
   const initialSessionRef = useRef<StoredSession | null | undefined>(undefined);
   if (initialSessionRef.current === undefined) {
     initialSessionRef.current = loadInitialSession();
@@ -161,6 +167,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const [session, setSession] = useState<StoredSession | null>(() => initialSessionRef.current ?? null);
   const [isHydrating, setIsHydrating] = useState<boolean>(() => initialSessionRef.current !== null);
+  const [hydrationError, setHydrationError] = useState<string | null>(null);
+  const [hydrationAttempt, setHydrationAttempt] = useState<number>(0);
   const [sessionExpired, setSessionExpired] = useState<boolean>(false);
   const [expiration, setExpiration] = useState<ExpirationState>(() =>
     computeExpirationState(initialSessionRef.current?.expiresAt ?? null),
@@ -168,21 +176,34 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const tokenRef = useRef<string | null>(initialSessionRef.current?.accessToken ?? null);
   const sessionRef = useRef<StoredSession | null>(initialSessionRef.current ?? null);
+  const needsHydrationRef = useRef<boolean>(initialSessionRef.current !== null);
 
-  const clearSession = useCallback((markExpired: boolean) => {
-    tokenRef.current = null;
-    sessionRef.current = null;
-    removeStoredSession();
-    setSession(null);
-    setExpiration({ expired: false, expiringSoon: false, minutesRemaining: null });
-    setSessionExpired(markExpired);
-  }, []);
+  const clearSession = useCallback(
+    (markExpired: boolean) => {
+      needsHydrationRef.current = false;
+      tokenRef.current = null;
+      sessionRef.current = null;
+      removeStoredSession();
+      void queryClient.cancelQueries();
+      queryClient.clear();
+      setSession(null);
+      setHydrationError(null);
+      setIsHydrating(false);
+      setExpiration({ expired: false, expiringSoon: false, minutesRemaining: null });
+      setSessionExpired(markExpired);
+    },
+    [queryClient],
+  );
 
-  const handleUnauthorized = useCallback(() => {
-    if (tokenRef.current !== null || sessionRef.current !== null) {
+  const handleUnauthorized = useCallback(
+    (failedToken: string | null) => {
+      if (!failedToken || failedToken !== tokenRef.current) {
+        return;
+      }
       clearSession(true);
-    }
-  }, [clearSession]);
+    },
+    [clearSession],
+  );
 
   useLayoutEffect(() => {
     configureApiAuth({
@@ -191,24 +212,30 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     });
   }, [handleUnauthorized]);
 
-  // Verify stored token against /api/v1/auth/me on initial mount.
+  // Verify stored token against /api/v1/auth/me on initial mount (and on retry).
   useEffect(() => {
-    const initial = initialSessionRef.current;
-    if (!initial) {
+    if (!needsHydrationRef.current) {
       return;
     }
 
-    let cancelled = false;
-    tokenRef.current = initial.accessToken;
-    sessionRef.current = initial;
+    const target = sessionRef.current ?? initialSessionRef.current;
+    if (!target) {
+      needsHydrationRef.current = false;
+      setIsHydrating(false);
+      return;
+    }
 
-    getMe()
+    const controller = new AbortController();
+    tokenRef.current = target.accessToken;
+    sessionRef.current = target;
+
+    getMe({ signal: controller.signal })
       .then((freshUsuario) => {
-        if (cancelled) {
+        if (controller.signal.aborted) {
           return;
         }
         const current = sessionRef.current;
-        if (!current || current.accessToken !== initial.accessToken) {
+        if (!current || current.accessToken !== target.accessToken) {
           return;
         }
         const updated: StoredSession = {
@@ -216,13 +243,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           expiresAt: current.expiresAt,
           usuario: freshUsuario,
         };
+        needsHydrationRef.current = false;
         sessionRef.current = updated;
         writeStoredSession(updated);
         setSession(updated);
+        setHydrationError(null);
         setIsHydrating(false);
       })
       .catch((error: unknown) => {
-        if (cancelled) {
+        if (
+          controller.signal.aborted ||
+          (error instanceof DOMException && error.name === 'AbortError')
+        ) {
           return;
         }
         if (
@@ -230,14 +262,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           (error.status === 401 || error.status === 403 || error.status === 404)
         ) {
           clearSession(true);
+          return;
         }
+        setHydrationError(
+          error instanceof ApiError
+            ? error.detail
+            : 'Não foi possível validar sua sessão com o servidor. Tente novamente.',
+        );
         setIsHydrating(false);
       });
 
     return () => {
-      cancelled = true;
+      controller.abort();
     };
-  }, [clearSession]);
+  }, [clearSession, hydrationAttempt]);
 
   // Track expiration countdown every 15s while a session is active.
   useEffect(() => {
@@ -263,25 +301,43 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
   }, [session?.expiresAt, clearSession]);
 
-  const signIn = useCallback(async (identificador: string, senha: string) => {
-    const response = await login({ identificador, senha });
-    const nextSession: StoredSession = {
-      accessToken: response.accessToken,
-      expiresAt: response.expiresAt,
-      usuario: response.usuario,
-    };
-    tokenRef.current = nextSession.accessToken;
-    sessionRef.current = nextSession;
-    writeStoredSession(nextSession);
-    setSessionExpired(false);
-    setExpiration(computeExpirationState(nextSession.expiresAt));
-    setSession(nextSession);
-    setIsHydrating(false);
-    return response.usuario;
-  }, []);
+  const signIn = useCallback(
+    async (identificador: string, senha: string) => {
+      const response = await login({ identificador, senha });
+      void queryClient.cancelQueries();
+      queryClient.clear();
+      const nextSession: StoredSession = {
+        accessToken: response.accessToken,
+        expiresAt: response.expiresAt,
+        usuario: response.usuario,
+      };
+      needsHydrationRef.current = false;
+      tokenRef.current = nextSession.accessToken;
+      sessionRef.current = nextSession;
+      writeStoredSession(nextSession);
+      setSessionExpired(false);
+      setHydrationError(null);
+      setExpiration(computeExpirationState(nextSession.expiresAt));
+      setSession(nextSession);
+      setIsHydrating(false);
+      return response.usuario;
+    },
+    [queryClient],
+  );
 
   const signOut = useCallback(() => {
     clearSession(false);
+  }, [clearSession]);
+
+  const retryHydration = useCallback(() => {
+    if (!sessionRef.current) {
+      clearSession(false);
+      return;
+    }
+    needsHydrationRef.current = true;
+    setHydrationError(null);
+    setIsHydrating(true);
+    setHydrationAttempt((prev) => prev + 1);
   }, [clearSession]);
 
   const clearSessionNotice = useCallback(() => {
@@ -295,20 +351,24 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       expiresAt: session?.expiresAt ?? null,
       isAuthenticated: session !== null && !expiration.expired,
       isHydrating,
+      hydrationError,
       sessionExpired,
       expiringSoon: session !== null && expiration.expiringSoon,
       minutesRemaining: session !== null ? expiration.minutesRemaining : null,
       signIn,
       signOut,
+      retryHydration,
       clearSessionNotice,
     }),
     [
       session,
       expiration,
       isHydrating,
+      hydrationError,
       sessionExpired,
       signIn,
       signOut,
+      retryHydration,
       clearSessionNotice,
     ],
   );

@@ -15,7 +15,7 @@ const PRINCIPAL_MIN = 1000;
 const PRINCIPAL_MAX = 200000;
 const PRINCIPAL_STEP = 500;
 
-const RATE_MIN = 0.5;
+const RATE_MIN = 0;
 const RATE_MAX = 10;
 const RATE_STEP = 0.1;
 
@@ -51,6 +51,7 @@ export function SimulatorPage() {
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
 
   const abortControllerRef = useRef<AbortController | null>(null);
+  const debounceRef = useRef<number | null>(null);
   const requestIdRef = useRef(0);
 
   const valorPrincipal = parseNumericInput(valorPrincipalInput);
@@ -119,31 +120,47 @@ export function SimulatorPage() {
       taxaJurosMensalPercentual === null ||
       parcelas === null
     ) {
+      abortControllerRef.current?.abort();
+      setIsLoading(false);
       return;
     }
 
     const delay = requestIdRef.current === 0 ? 0 : DEBOUNCE_MS;
     const timeoutId = window.setTimeout(() => {
+      debounceRef.current = null;
       void executeSimulation({
         valorPrincipal,
         taxaJurosMensalPercentual,
         parcelas,
       });
     }, delay);
+    debounceRef.current = timeoutId;
 
     return () => {
       window.clearTimeout(timeoutId);
+      if (debounceRef.current === timeoutId) {
+        debounceRef.current = null;
+      }
     };
   }, [isPayloadValid, valorPrincipal, taxaJurosMensalPercentual, parcelas, executeSimulation]);
 
   // Abort any in-flight request on unmount.
   useEffect(() => {
     return () => {
+      if (debounceRef.current !== null) {
+        window.clearTimeout(debounceRef.current);
+        debounceRef.current = null;
+      }
       abortControllerRef.current?.abort();
     };
   }, []);
 
   const handleManualSimulate = () => {
+    if (debounceRef.current !== null) {
+      window.clearTimeout(debounceRef.current);
+      debounceRef.current = null;
+    }
+
     const nextFieldErrors: Record<string, string> = {};
     if (valorPrincipal === null || valorPrincipal <= 0) {
       nextFieldErrors.valorPrincipal = 'Informe um valor principal positivo.';
@@ -156,6 +173,8 @@ export function SimulatorPage() {
     }
 
     if (Object.keys(nextFieldErrors).length > 0) {
+      abortControllerRef.current?.abort();
+      setIsLoading(false);
       setFieldErrors(nextFieldErrors);
       return;
     }
@@ -384,7 +403,6 @@ export function SimulatorPage() {
           {/* Results Panel */}
           <section
             aria-label="Resultado da simulação"
-            aria-live="polite"
             className="flex flex-col gap-6 rounded-[var(--bb-radius-md)] border border-[var(--bb-border)] bg-[var(--bb-surface)] p-6 shadow-[var(--bb-shadow-card)] sm:p-8"
           >
             <div className="flex items-center justify-between gap-3">
@@ -424,6 +442,7 @@ export function SimulatorPage() {
 
             {result && (
               <div
+                aria-live="polite"
                 className={[
                   'space-y-6 transition-opacity duration-[var(--bb-duration-fast)]',
                   isLoading ? 'opacity-60' : 'opacity-100',

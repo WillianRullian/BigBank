@@ -20,7 +20,7 @@ const VARIANT_CLASSES: Record<ButtonVariant, string> = {
   ghost:
     'bg-transparent text-[var(--bb-fg-secondary)] border border-transparent hover:bg-[var(--bb-elevated)] hover:text-[var(--bb-fg-primary)]',
   danger:
-    'bg-[var(--bb-danger)] text-white border border-transparent hover:opacity-90',
+    'bg-[var(--bb-danger)] text-[var(--bb-danger-fg)] border border-transparent hover:opacity-90',
 };
 
 const SIZE_CLASSES: Record<ButtonSize, string> = {

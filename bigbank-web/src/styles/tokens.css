@@ -23,6 +23,7 @@
   --bb-success-soft: rgba(14, 107, 77, 0.10);
   --bb-danger: #B42318;
   --bb-danger-soft: rgba(180, 35, 24, 0.09);
+  --bb-danger-fg: #FFFFFF;
   --bb-warning: #9A5B00;
   --bb-warning-soft: rgba(154, 91, 0, 0.10);
   --bb-info: #175CD3;
@@ -58,6 +59,7 @@
   --bb-success-soft: rgba(52, 199, 142, 0.14);
   --bb-danger: #F97066;
   --bb-danger-soft: rgba(249, 112, 102, 0.14);
+  --bb-danger-fg: #08120F;
   --bb-warning: #F5B749;
   --bb-warning-soft: rgba(245, 183, 73, 0.14);
   --bb-info: #60A5FA;

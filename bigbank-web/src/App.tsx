@@ -3,7 +3,11 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { AppShell } from '@/components/layout/AppShell';
 import { AuthProvider, getHomePathForRole, useAuth } from '@/features/auth/AuthContext';
 import { LoginPage } from '@/features/auth/LoginPage';
-import { AuthLoadingScreen, RequireAuth } from '@/features/auth/RequireAuth';
+import {
+  AuthHydrationErrorScreen,
+  AuthLoadingScreen,
+  RequireAuth,
+} from '@/features/auth/RequireAuth';
 import { ClientDashboardPage } from '@/features/client/ClientDashboardPage';
 import { GestorDashboardPage } from '@/features/gestor/GestorDashboardPage';
 import { SimulatorPage } from '@/features/simulator/SimulatorPage';
@@ -19,10 +23,21 @@ const queryClient = new QueryClient({
 });
 
 function RootRedirect() {
-  const { isAuthenticated, isHydrating, usuario } = useAuth();
+  const { isAuthenticated, isHydrating, hydrationError, retryHydration, signOut, usuario } =
+    useAuth();
 
   if (isHydrating) {
     return <AuthLoadingScreen />;
+  }
+
+  if (hydrationError) {
+    return (
+      <AuthHydrationErrorScreen
+        message={hydrationError}
+        onRetry={retryHydration}
+        onBackToLogin={signOut}
+      />
+    );
   }
 
   if (isAuthenticated && usuario) {
