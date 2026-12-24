@@ -3,9 +3,11 @@ package com.bigbank.api.controller;
 import com.bigbank.api.dto.ClienteDtos.AtualizarClienteRequest;
 import com.bigbank.api.dto.ClienteDtos.CadastrarClienteRequest;
 import com.bigbank.api.dto.ClienteDtos.ClienteResponse;
+import com.bigbank.api.dto.PaginaResponse;
 import com.bigbank.api.security.AutenticacaoHelper;
 import com.bigbank.application.dto.AtualizarClienteCommand;
 import com.bigbank.application.dto.CadastrarClienteCommand;
+import com.bigbank.application.dto.Paginacao;
 import com.bigbank.application.usecase.GerenciarClienteUseCase;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
@@ -21,7 +23,6 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
-import java.util.List;
 import java.util.UUID;
 
 @RestController
@@ -44,8 +45,14 @@ public class ClienteController {
     }
 
     @GetMapping
-    public List<ClienteResponse> listar(@RequestParam(defaultValue = "true") boolean apenasAtivos) {
-        return useCase.listar(apenasAtivos).stream().map(ClienteResponse::from).toList();
+    public PaginaResponse<ClienteResponse> listar(
+            @RequestParam(defaultValue = "true") boolean apenasAtivos,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size) {
+        return PaginaResponse.from(
+                useCase.listarPaginado(apenasAtivos, Paginacao.of(page, size)),
+                ClienteResponse::from
+        );
     }
 
     @GetMapping("/{id}")

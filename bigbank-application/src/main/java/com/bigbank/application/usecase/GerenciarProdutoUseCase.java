@@ -1,5 +1,8 @@
 package com.bigbank.application.usecase;
 
+import com.bigbank.application.dto.AtorAutenticado;
+import com.bigbank.application.dto.Pagina;
+import com.bigbank.application.dto.Paginacao;
 import com.bigbank.application.dto.SimulacaoEmprestimoDto;
 import com.bigbank.application.exception.RecursoNaoEncontradoException;
 import com.bigbank.application.port.ClienteRepository;
@@ -60,14 +63,30 @@ public class GerenciarProdutoUseCase {
     }
 
     public CartaoCredito realizarCompraCartao(UUID cartaoId, BigDecimal valor) {
+        return realizarCompraCartao(cartaoId, valor, null);
+    }
+
+    public CartaoCredito realizarCompraCartao(UUID cartaoId, BigDecimal valor, AtorAutenticado ator) {
         return transactionRunner.execute(() -> {
             CartaoCredito cartao = buscarProdutoTipado(cartaoId, CartaoCredito.class);
+            if (ator != null) {
+                ator.exigirAcessoAoTitular(cartao.getClienteId());
+            }
             cartao.realizarCompra(Dinheiro.de(valor));
             return (CartaoCredito) produtoRepository.salvar(cartao);
         });
     }
 
     public CartaoCredito pagarFaturaCartao(UUID cartaoId, long numeroContaPagamento, BigDecimal valor) {
+        return pagarFaturaCartao(cartaoId, numeroContaPagamento, valor, null);
+    }
+
+    public CartaoCredito pagarFaturaCartao(
+            UUID cartaoId,
+            long numeroContaPagamento,
+            BigDecimal valor,
+            AtorAutenticado ator
+    ) {
         Dinheiro valorPagamento = Dinheiro.de(valor);
         return transactionRunner.execute(() -> {
             // Ordem global de locks: Conta antes de ProdutoBancario para evitar deadlocks
@@ -76,6 +95,11 @@ public class GerenciarProdutoUseCase {
                             "Conta não encontrada: " + numeroContaPagamento
                     ));
             CartaoCredito cartao = buscarProdutoTipado(cartaoId, CartaoCredito.class);
+
+            if (ator != null) {
+                ator.exigirAcessoAoTitular(conta.getClienteId());
+                ator.exigirAcessoAoTitular(cartao.getClienteId());
+            }
 
             if (!conta.getClienteId().equals(cartao.getClienteId())) {
                 throw new RegraNegocioException(
@@ -149,8 +173,15 @@ public class GerenciarProdutoUseCase {
     }
 
     public Emprestimo pagarParcelaEmprestimo(UUID emprestimoId) {
+        return pagarParcelaEmprestimo(emprestimoId, null);
+    }
+
+    public Emprestimo pagarParcelaEmprestimo(UUID emprestimoId, AtorAutenticado ator) {
         return transactionRunner.execute(() -> {
             Emprestimo emprestimo = buscarProdutoTipado(emprestimoId, Emprestimo.class);
+            if (ator != null) {
+                ator.exigirAcessoAoTitular(emprestimo.getClienteId());
+            }
             emprestimo.registrarPagamentoParcela();
             return (Emprestimo) produtoRepository.salvar(emprestimo);
         });
@@ -175,7 +206,14 @@ public class GerenciarProdutoUseCase {
     }
 
     public Dinheiro projetarInvestimento(UUID investimentoId, int meses) {
+        return projetarInvestimento(investimentoId, meses, null);
+    }
+
+    public Dinheiro projetarInvestimento(UUID investimentoId, int meses, AtorAutenticado ator) {
         Investimento investimento = buscarProdutoTipado(investimentoId, Investimento.class);
+        if (ator != null) {
+            ator.exigirAcessoAoTitular(investimento.getClienteId());
+        }
         return investimento.projetarValorAposMeses(meses);
     }
 
@@ -218,6 +256,11 @@ public class GerenciarProdutoUseCase {
 
     public List<ProdutoBancario> listarTodos() {
         return produtoRepository.listarTodos();
+    }
+
+    public Pagina<ProdutoBancario> listarTodosPaginado(Paginacao paginacao) {
+        ValidacaoException.exigirNaoNulo(paginacao, "paginacao");
+        return produtoRepository.listarPaginado(paginacao);
     }
 
     private <T extends ProdutoBancario> T buscarProdutoTipado(UUID produtoId, Class<T> tipoEsperado) {

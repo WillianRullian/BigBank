@@ -107,7 +107,9 @@ class ApiEndToEndTest {
         String extrato = mvc.perform(get("/api/v1/contas/" + numMaria + "/extrato")
                         .header("Authorization", "Bearer " + tokenMaria))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
-        assertThat(mapper.readTree(extrato)).hasSize(2);
+        JsonNode extratoPage = mapper.readTree(extrato);
+        assertThat(extratoPage.get("itens")).hasSize(2);
+        assertThat(extratoPage.get("totalElementos").asLong()).isEqualTo(2L);
 
         // Simulação pública (Tabela Price corrigida)
         mvc.perform(post("/api/v1/produtos/emprestimos/simulacao").contentType(MediaType.APPLICATION_JSON)

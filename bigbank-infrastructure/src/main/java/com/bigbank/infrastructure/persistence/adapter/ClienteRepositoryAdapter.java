@@ -1,5 +1,7 @@
 package com.bigbank.infrastructure.persistence.adapter;
 
+import com.bigbank.application.dto.Pagina;
+import com.bigbank.application.dto.Paginacao;
 import com.bigbank.application.port.ClienteRepository;
 import com.bigbank.domain.model.usuario.Cliente;
 import com.bigbank.domain.valueobject.Cpf;
@@ -7,6 +9,9 @@ import com.bigbank.domain.valueobject.Email;
 import com.bigbank.infrastructure.persistence.jpa.entity.ClienteJpaEntity;
 import com.bigbank.infrastructure.persistence.jpa.repository.ClienteSpringDataRepository;
 import jakarta.persistence.EntityManager;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
@@ -87,6 +92,15 @@ public class ClienteRepositoryAdapter implements ClienteRepository {
     public List<Cliente> listarTodos(boolean apenasAtivos) {
         List<ClienteJpaEntity> lista = apenasAtivos ? jpaRepository.findAllByAtivoTrue() : jpaRepository.findAll();
         return lista.stream().map(ClienteRepositoryAdapter::toDomain).toList();
+    }
+
+    @Override
+    public Pagina<Cliente> listarPaginado(boolean apenasAtivos, Paginacao paginacao) {
+        Pageable pageable = PaginacaoMapper.toPageable(paginacao, Sort.by(Sort.Direction.ASC, "nome", "id"));
+        Page<ClienteJpaEntity> page = apenasAtivos
+                ? jpaRepository.findAllByAtivoTrue(pageable)
+                : jpaRepository.findAll(pageable);
+        return PaginacaoMapper.toPagina(page, ClienteRepositoryAdapter::toDomain);
     }
 
     @Override

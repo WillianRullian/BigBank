@@ -16,6 +16,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -26,7 +27,9 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -79,7 +82,6 @@ class AutenticarUsuarioUseCaseTest {
                 true
         );
 
-        when(gestorRepository.buscarPorLogin("maria@bigbank.com")).thenReturn(Optional.empty());
         when(clienteRepository.buscarPorEmail(new Email("maria@bigbank.com"))).thenReturn(Optional.of(cliente));
         when(passwordHasher.matches("Segredo@123", "$2a$cliente")).thenReturn(true);
 
@@ -87,11 +89,11 @@ class AutenticarUsuarioUseCaseTest {
         assertThat(porEmail.perfil()).isEqualTo(PerfilAcesso.CLIENTE);
         assertThat(porEmail.identificador()).isEqualTo("52998224725");
 
-        when(gestorRepository.buscarPorLogin("529.982.247-25")).thenReturn(Optional.empty());
         when(clienteRepository.buscarPorCpf(new Cpf("52998224725"))).thenReturn(Optional.of(cliente));
 
         UsuarioAutenticado porCpf = useCase.autenticar("529.982.247-25", "Segredo@123");
         assertThat(porCpf.id()).isEqualTo(cliente.getId());
+        verifyNoInteractions(gestorRepository);
     }
 
     @Test
@@ -127,5 +129,67 @@ class AutenticarUsuarioUseCaseTest {
 
         assertThatThrownBy(() -> useCase.cadastrarGestor("MAT-101", "Fraca", "novo", "1234567"))
                 .isInstanceOf(ValidacaoException.class);
+    }
+
+    @Test
+    @DisplayName("deve rotear CPF formatado diretamente ao repositório de clientes sem consultar gestores")
+    void deveRotearCpfFormatadoDiretamenteParaCliente() {
+        Cliente cliente = new Cliente(
+                UUID.randomUUID(),
+                "Maria Silva",
+                new Cpf("52998224725"),
+                LocalDate.of(1992, 5, 10),
+                "Rua 1",
+                "77999887766",
+                new Email("maria@bigbank.com"),
+                "$2a$cliente",
+                true
+        );
+        when(clienteRepository.buscarPorCpf(new Cpf("52998224725"))).thenReturn(Optional.of(cliente));
+        when(passwordHasher.matches("Segredo@123", "$2a$cliente")).thenReturn(true);
+
+        UsuarioAutenticado resultado = useCase.autenticar("529.982.247-25", "Segredo@123");
+
+        assertThat(resultado.id()).isEqualTo(cliente.getId());
+        assertThat(resultado.identificador()).isEqualTo("52998224725");
+        verify(clienteRepository).buscarPorCpf(new Cpf("52998224725"));
+        verifyNoInteractions(gestorRepository);
+    }
+
+    @Test
+    @DisplayName("deve rejeitar email inválido sem consultar repositório de gestores")
+    void deveRejeitarEmailInvalidoSemConsultarGestor() {
+        assertThatThrownBy(() -> useCase.autenticar("invalido@", "SenhaQualquer1"))
+                .isInstanceOf(AutenticacaoException.class);
+
+        verifyNoInteractions(gestorRepository);
+        verifyNoInteractions(clienteRepository);
+    }
+
+    @Test
+    @DisplayName("deve rejeitar CPF inválido sem consultar repositório de gestores")
+    void deveRejeitarCpfInvalidoSemConsultarGestor() {
+        assertThatThrownBy(() -> useCase.autenticar("111.111.111-11", "SenhaQualquer1"))
+                .isInstanceOf(AutenticacaoException.class);
+
+        verifyNoInteractions(gestorRepository);
+        verifyNoInteractions(clienteRepository);
+    }
+
+    @Test
+    @DisplayName("deve consultar gestorRepository primeiro quando login não for email nem CPF")
+    void deveConsultarGestorPrimeiroParaLoginConvencional() {
+        Gestor gestor = new Gestor(UUID.randomUUID(), "MAT-01", "Admin", "admin.bigbank", "$2a$hash", true);
+        when(gestorRepository.buscarPorLogin("admin.bigbank")).thenReturn(Optional.of(gestor));
+        when(passwordHasher.matches("Admin@BigBank2026", "$2a$hash")).thenReturn(true);
+
+        UsuarioAutenticado resultado = useCase.autenticar("admin.bigbank", "Admin@BigBank2026");
+
+        assertThat(resultado.perfil()).isEqualTo(PerfilAcesso.GESTOR);
+        assertThat(resultado.identificador()).isEqualTo("admin.bigbank");
+
+        InOrder ordem = inOrder(gestorRepository, clienteRepository);
+        ordem.verify(gestorRepository).buscarPorLogin("admin.bigbank");
+        verifyNoInteractions(clienteRepository);
     }
 }

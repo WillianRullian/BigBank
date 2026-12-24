@@ -1,5 +1,6 @@
 package com.bigbank.api.exception;
 
+import com.bigbank.application.exception.AcessoNegadoException;
 import com.bigbank.application.exception.AutenticacaoException;
 import com.bigbank.application.exception.ConflitoNegocioException;
 import com.bigbank.application.exception.RecursoNaoEncontradoException;
@@ -14,6 +15,8 @@ import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.HandlerMethodValidationException;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
 import java.net.URI;
 import java.util.Map;
@@ -48,13 +51,29 @@ public class GlobalExceptionHandler {
         return problem;
     }
 
+    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+    public ProblemDetail handleTipoParametroInvalido(MethodArgumentTypeMismatchException ex) {
+        String detalhe = "Parâmetro '" + ex.getName() + "' possui valor inválido: " + ex.getValue();
+        return criarProblem(HttpStatus.BAD_REQUEST, "Parâmetro inválido", detalhe, "validacao-parametro");
+    }
+
+    @ExceptionHandler(HandlerMethodValidationException.class)
+    public ProblemDetail handleMethodValidation(HandlerMethodValidationException ex) {
+        return criarProblem(
+                HttpStatus.BAD_REQUEST,
+                "Parâmetros da requisição inválidos",
+                "Um ou mais parâmetros falharam na validação.",
+                "validacao-parametro"
+        );
+    }
+
     @ExceptionHandler(AutenticacaoException.class)
     public ProblemDetail handleAutenticacao(AutenticacaoException ex) {
         return criarProblem(HttpStatus.UNAUTHORIZED, "Falha de autenticação", ex.getMessage(), "autenticacao");
     }
 
-    @ExceptionHandler(AccessDeniedException.class)
-    public ProblemDetail handleAcessoNegado(AccessDeniedException ex) {
+    @ExceptionHandler({AccessDeniedException.class, AcessoNegadoException.class})
+    public ProblemDetail handleAcessoNegado(RuntimeException ex) {
         return criarProblem(HttpStatus.FORBIDDEN, "Acesso negado", ex.getMessage(), "acesso-negado");
     }
 

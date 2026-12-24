@@ -1,10 +1,15 @@
 package com.bigbank.infrastructure.persistence.adapter;
 
+import com.bigbank.application.dto.Pagina;
+import com.bigbank.application.dto.Paginacao;
 import com.bigbank.application.port.GestorRepository;
 import com.bigbank.domain.model.usuario.Gestor;
 import com.bigbank.infrastructure.persistence.jpa.entity.GestorJpaEntity;
 import com.bigbank.infrastructure.persistence.jpa.repository.GestorSpringDataRepository;
 import jakarta.persistence.EntityManager;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -66,6 +71,15 @@ public class GestorRepositoryAdapter implements GestorRepository {
     @Override
     public Optional<Gestor> buscarPorLogin(String login) {
         return jpaRepository.findByLogin(login).map(GestorRepositoryAdapter::toDomain);
+    }
+
+    @Override
+    public Pagina<Gestor> listarPaginado(boolean apenasAtivos, Paginacao paginacao) {
+        Pageable pageable = PaginacaoMapper.toPageable(paginacao, Sort.by(Sort.Direction.ASC, "nome", "id"));
+        Page<GestorJpaEntity> page = apenasAtivos
+                ? jpaRepository.findAllByAtivoTrue(pageable)
+                : jpaRepository.findAll(pageable);
+        return PaginacaoMapper.toPagina(page, GestorRepositoryAdapter::toDomain);
     }
 
     @Override

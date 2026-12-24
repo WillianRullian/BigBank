@@ -16,6 +16,7 @@ import com.bigbank.domain.valueobject.Email;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.regex.Pattern;
 
 /**
  * Caso de uso de autenticação multi-perfil (Gestor por login e Cliente por e-mail ou CPF) com verificação por hash.
@@ -23,6 +24,7 @@ import java.util.Optional;
 public class AutenticarUsuarioUseCase {
 
     private static final int TAMANHO_MINIMO_SENHA = 8;
+    private static final Pattern FORMATO_CPF_CANDIDATO = Pattern.compile("^[0-9.\\-\\s]+$");
 
     private final ClienteRepository clienteRepository;
     private final GestorRepository gestorRepository;
@@ -44,6 +46,18 @@ public class AutenticarUsuarioUseCase {
         }
 
         String normalizado = identificador.trim();
+        if (normalizado.contains("@")) {
+            Cliente cliente = buscarClientePorEmail(normalizado)
+                    .orElseThrow(() -> new AutenticacaoException("Credenciais inválidas."));
+            return autenticarUsuario(cliente, cliente.getCpf().valor(), senha);
+        }
+
+        if (pareceCpf(normalizado)) {
+            Cliente cliente = buscarClientePorCpf(normalizado)
+                    .orElseThrow(() -> new AutenticacaoException("Credenciais inválidas."));
+            return autenticarUsuario(cliente, cliente.getCpf().valor(), senha);
+        }
+
         Optional<Gestor> gestor = gestorRepository.buscarPorLogin(normalizado.toLowerCase(Locale.ROOT));
         if (gestor.isPresent()) {
             return autenticarUsuario(gestor.get(), gestor.get().getLogin(), senha);
@@ -74,17 +88,30 @@ public class AutenticarUsuarioUseCase {
 
     private Optional<Cliente> buscarClientePorIdentificador(String identificador) {
         if (identificador.contains("@")) {
-            try {
-                return clienteRepository.buscarPorEmail(new Email(identificador));
-            } catch (ValidacaoException _) {
-                return Optional.empty();
-            }
+            return buscarClientePorEmail(identificador);
         }
+        return buscarClientePorCpf(identificador);
+    }
+
+    private Optional<Cliente> buscarClientePorEmail(String email) {
         try {
-            return clienteRepository.buscarPorCpf(new Cpf(identificador));
+            return clienteRepository.buscarPorEmail(new Email(email));
         } catch (ValidacaoException _) {
             return Optional.empty();
         }
+    }
+
+    private Optional<Cliente> buscarClientePorCpf(String cpf) {
+        try {
+            return clienteRepository.buscarPorCpf(new Cpf(cpf));
+        } catch (ValidacaoException _) {
+            return Optional.empty();
+        }
+    }
+
+    private static boolean pareceCpf(String identificador) {
+        return FORMATO_CPF_CANDIDATO.matcher(identificador).matches()
+                && identificador.replaceAll("\\D", "").length() == 11;
     }
 
     static void validarForcaSenha(String senha) {

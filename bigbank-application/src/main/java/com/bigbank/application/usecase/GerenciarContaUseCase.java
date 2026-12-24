@@ -1,5 +1,8 @@
 package com.bigbank.application.usecase;
 
+import com.bigbank.application.dto.AtorAutenticado;
+import com.bigbank.application.dto.Pagina;
+import com.bigbank.application.dto.Paginacao;
 import com.bigbank.application.dto.TransferirCommand;
 import com.bigbank.application.exception.RecursoNaoEncontradoException;
 import com.bigbank.application.port.ClienteRepository;
@@ -102,23 +105,46 @@ public class GerenciarContaUseCase {
         return contaRepository.listarTodas();
     }
 
+    public Pagina<Conta> listarTodasPaginado(Paginacao paginacao) {
+        ValidacaoException.exigirNaoNulo(paginacao, "paginacao");
+        return contaRepository.listarPaginado(paginacao);
+    }
+
     public Conta depositar(long numeroConta, BigDecimal valor) {
+        return depositar(numeroConta, valor, null);
+    }
+
+    public Conta depositar(long numeroConta, BigDecimal valor, AtorAutenticado ator) {
         return transactionRunner.execute(() -> {
             Conta conta = buscarPorNumero(numeroConta);
+            if (ator != null) {
+                ator.exigirAcessoAoTitular(conta.getClienteId());
+            }
             conta.depositar(Dinheiro.de(valor), Instant.now(clock));
             return contaRepository.salvar(conta);
         });
     }
 
     public Conta sacar(long numeroConta, BigDecimal valor) {
+        return sacar(numeroConta, valor, null);
+    }
+
+    public Conta sacar(long numeroConta, BigDecimal valor, AtorAutenticado ator) {
         return transactionRunner.execute(() -> {
             Conta conta = buscarPorNumero(numeroConta);
+            if (ator != null) {
+                ator.exigirAcessoAoTitular(conta.getClienteId());
+            }
             conta.sacar(Dinheiro.de(valor), Instant.now(clock));
             return contaRepository.salvar(conta);
         });
     }
 
     public UUID transferir(TransferirCommand comando) {
+        return transferir(comando, null);
+    }
+
+    public UUID transferir(TransferirCommand comando, AtorAutenticado ator) {
         ValidacaoException.exigirNaoNulo(comando, "comando");
         ValidacaoException.exigir(
                 comando.contaOrigem() != comando.contaDestino(),
@@ -137,6 +163,10 @@ public class GerenciarContaUseCase {
             } else {
                 destino = buscarPorNumero(comando.contaDestino());
                 origem = buscarPorNumero(comando.contaOrigem());
+            }
+
+            if (ator != null) {
+                ator.exigirAcessoAoTitular(origem.getClienteId());
             }
 
             UUID transferenciaId = UUID.randomUUID();
@@ -183,10 +213,43 @@ public class GerenciarContaUseCase {
 
     public List<Transacao> consultarExtrato(long numeroConta, Instant inicio, Instant fim, TipoTransacao tipo) {
         buscarPorNumero(numeroConta);
+        validarIntervaloExtrato(inicio, fim);
+        return transacaoRepository.listarPorConta(numeroConta, inicio, fim, tipo);
+    }
+
+    public Pagina<Transacao> consultarExtratoPaginado(
+            long numeroConta,
+            Instant inicio,
+            Instant fim,
+            TipoTransacao tipo,
+            Paginacao paginacao
+    ) {
+        return consultarExtratoPaginado(numeroConta, inicio, fim, tipo, paginacao, null);
+    }
+
+    public Pagina<Transacao> consultarExtratoPaginado(
+            long numeroConta,
+            Instant inicio,
+            Instant fim,
+            TipoTransacao tipo,
+            Paginacao paginacao,
+            AtorAutenticado ator
+    ) {
+        ValidacaoException.exigirNaoNulo(paginacao, "paginacao");
+        return transactionRunner.executeReadOnly(() -> {
+            Conta conta = buscarPorNumero(numeroConta);
+            if (ator != null) {
+                ator.exigirAcessoAoTitular(conta.getClienteId());
+            }
+            validarIntervaloExtrato(inicio, fim);
+            return transacaoRepository.listarPorContaPaginado(numeroConta, inicio, fim, tipo, paginacao);
+        });
+    }
+
+    private static void validarIntervaloExtrato(Instant inicio, Instant fim) {
         if (inicio != null && fim != null && inicio.isAfter(fim)) {
             throw new ValidacaoException("Data inicial do extrato não pode ser posterior à data final.");
         }
-        return transacaoRepository.listarPorConta(numeroConta, inicio, fim, tipo);
     }
 
     private void exigirClienteAtivo(UUID clienteId) {

@@ -121,7 +121,7 @@ class DadosTesteSeedEndToEndTest {
         assertThat(adminLogin.get("usuario").get("identificador").asText()).isEqualTo("admin.bigbank");
 
         // Token JWT do admin é aceito em endpoint exclusivo de GESTOR e perfil completo do cliente está intacto (UTF-8)
-        JsonNode clientes = getJson("/api/v1/clientes", adminToken);
+        JsonNode clientes = getJson("/api/v1/clientes", adminToken).get("itens");
         assertThat(clientes).hasSize(1);
         JsonNode clienteListado = clientes.get(0);
         assertThat(clienteListado.get("nome").asText()).isEqualTo("Maria Clara Teste");
@@ -168,7 +168,7 @@ class DadosTesteSeedEndToEndTest {
 
         // 5. Extrato da Conta Corrente (6 lançamentos esperados)
         long ccNumero = contaCorrente.get("numeroConta").asLong();
-        JsonNode extratoCc = getJson("/api/v1/contas/" + ccNumero + "/extrato", clienteToken);
+        JsonNode extratoCc = getJson("/api/v1/contas/" + ccNumero + "/extrato", clienteToken).get("itens");
         assertThat(extratoCc).hasSize(6);
         assertThat(extrairTipos(extratoCc)).containsExactlyInAnyOrder(
                 "DEPOSITO",
@@ -181,7 +181,7 @@ class DadosTesteSeedEndToEndTest {
 
         // 6. Extrato da Conta Poupança (2 lançamentos esperados)
         long cpNumero = contaPoupanca.get("numeroConta").asLong();
-        JsonNode extratoCp = getJson("/api/v1/contas/" + cpNumero + "/extrato", clienteToken);
+        JsonNode extratoCp = getJson("/api/v1/contas/" + cpNumero + "/extrato", clienteToken).get("itens");
         assertThat(extratoCp).hasSize(2);
         assertThat(extrairTipos(extratoCp)).containsExactlyInAnyOrder(
                 "DEPOSITO",

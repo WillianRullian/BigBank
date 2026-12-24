@@ -1,5 +1,6 @@
 package com.bigbank.api.controller;
 
+import com.bigbank.api.dto.PaginaResponse;
 import com.bigbank.api.dto.ProdutoDtos.AlterarLimiteRequest;
 import com.bigbank.api.dto.ProdutoDtos.ContratarCartaoRequest;
 import com.bigbank.api.dto.ProdutoDtos.ContratarEmprestimoRequest;
@@ -11,6 +12,7 @@ import com.bigbank.api.dto.ProdutoDtos.ProjecaoInvestimentoResponse;
 import com.bigbank.api.dto.ProdutoDtos.SimularEmprestimoRequest;
 import com.bigbank.api.dto.ProdutoDtos.ValorCartaoRequest;
 import com.bigbank.api.security.AutenticacaoHelper;
+import com.bigbank.application.dto.Paginacao;
 import com.bigbank.application.dto.SimulacaoEmprestimoDto;
 import com.bigbank.application.usecase.GerenciarProdutoUseCase;
 import com.bigbank.domain.model.produto.ProdutoBancario;
@@ -52,15 +54,15 @@ public class ProdutoController {
     @PostMapping("/cartoes/{id}/compras")
     public ProdutoResponse comprar(
             @PathVariable UUID id, @Valid @RequestBody ValorCartaoRequest r, Authentication authentication) {
-        carregarAutorizado(id, authentication);
-        return ProdutoResponse.from(useCase.realizarCompraCartao(id, r.valor()));
+        return ProdutoResponse.from(
+                useCase.realizarCompraCartao(id, r.valor(), auth.extrairAtor(authentication)));
     }
 
     @PostMapping("/cartoes/{id}/pagamentos")
     public ProdutoResponse pagarFatura(
             @PathVariable UUID id, @Valid @RequestBody PagarFaturaRequest r, Authentication authentication) {
-        carregarAutorizado(id, authentication);
-        return ProdutoResponse.from(useCase.pagarFaturaCartao(id, r.numeroContaPagamento(), r.valor()));
+        return ProdutoResponse.from(
+                useCase.pagarFaturaCartao(id, r.numeroContaPagamento(), r.valor(), auth.extrairAtor(authentication)));
     }
 
     @PatchMapping("/cartoes/{id}/limite")
@@ -82,8 +84,7 @@ public class ProdutoController {
 
     @PostMapping("/emprestimos/{id}/parcelas")
     public ProdutoResponse pagarParcela(@PathVariable UUID id, Authentication authentication) {
-        carregarAutorizado(id, authentication);
-        return ProdutoResponse.from(useCase.pagarParcelaEmprestimo(id));
+        return ProdutoResponse.from(useCase.pagarParcelaEmprestimo(id, auth.extrairAtor(authentication)));
     }
 
     @PostMapping("/investimentos")
@@ -96,8 +97,8 @@ public class ProdutoController {
     @GetMapping("/investimentos/{id}/projecao")
     public ProjecaoInvestimentoResponse projetar(
             @PathVariable UUID id, @RequestParam int meses, Authentication authentication) {
-        carregarAutorizado(id, authentication);
-        return new ProjecaoInvestimentoResponse(id, meses, useCase.projetarInvestimento(id, meses).valor());
+        return new ProjecaoInvestimentoResponse(
+                id, meses, useCase.projetarInvestimento(id, meses, auth.extrairAtor(authentication)).valor());
     }
 
     @PostMapping("/seguros")
@@ -108,8 +109,13 @@ public class ProdutoController {
     }
 
     @GetMapping
-    public List<ProdutoResponse> listarTodos() {
-        return useCase.listarTodos().stream().map(ProdutoResponse::from).toList();
+    public PaginaResponse<ProdutoResponse> listarTodos(
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size) {
+        return PaginaResponse.from(
+                useCase.listarTodosPaginado(Paginacao.of(page, size)),
+                ProdutoResponse::from
+        );
     }
 
     @GetMapping("/cliente/{clienteId}")

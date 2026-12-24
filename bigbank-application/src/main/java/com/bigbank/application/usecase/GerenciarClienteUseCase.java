@@ -2,6 +2,8 @@ package com.bigbank.application.usecase;
 
 import com.bigbank.application.dto.AtualizarClienteCommand;
 import com.bigbank.application.dto.CadastrarClienteCommand;
+import com.bigbank.application.dto.Pagina;
+import com.bigbank.application.dto.Paginacao;
 import com.bigbank.application.exception.ConflitoNegocioException;
 import com.bigbank.application.exception.RecursoNaoEncontradoException;
 import com.bigbank.application.port.ClienteRepository;
@@ -99,6 +101,11 @@ public class GerenciarClienteUseCase {
 
     public List<Cliente> listar(boolean apenasAtivos) {
         return clienteRepository.listarTodos(apenasAtivos);
+    }
+
+    public Pagina<Cliente> listarPaginado(boolean apenasAtivos, Paginacao paginacao) {
+        ValidacaoException.exigirNaoNulo(paginacao, "paginacao");
+        return clienteRepository.listarPaginado(apenasAtivos, paginacao);
     }
 
     /**

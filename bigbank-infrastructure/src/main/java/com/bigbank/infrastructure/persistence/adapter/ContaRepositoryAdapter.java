@@ -1,5 +1,7 @@
 package com.bigbank.infrastructure.persistence.adapter;
 
+import com.bigbank.application.dto.Pagina;
+import com.bigbank.application.dto.Paginacao;
 import com.bigbank.application.port.ContaRepository;
 import com.bigbank.domain.model.conta.Conta;
 import com.bigbank.domain.model.conta.ContaCorrente;
@@ -12,6 +14,9 @@ import com.bigbank.infrastructure.persistence.jpa.entity.TransacaoJpaEntity;
 import com.bigbank.infrastructure.persistence.jpa.repository.ContaSpringDataRepository;
 import com.bigbank.infrastructure.persistence.jpa.repository.TransacaoSpringDataRepository;
 import jakarta.persistence.EntityManager;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
@@ -99,6 +104,13 @@ public class ContaRepositoryAdapter implements ContaRepository {
         return contaJpaRepository.findAll().stream()
                 .map(ContaRepositoryAdapter::toDomain)
                 .toList();
+    }
+
+    @Override
+    public Pagina<Conta> listarPaginado(Paginacao paginacao) {
+        Pageable pageable = PaginacaoMapper.toPageable(paginacao, Sort.by(Sort.Direction.ASC, "numeroConta"));
+        Page<ContaJpaEntity> page = contaJpaRepository.findAll(pageable);
+        return PaginacaoMapper.toPagina(page, ContaRepositoryAdapter::toDomain);
     }
 
     @Override

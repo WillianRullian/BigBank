@@ -1,5 +1,6 @@
 package com.bigbank.api.security;
 
+import com.bigbank.application.dto.AtorAutenticado;
 import com.bigbank.domain.model.usuario.PerfilAcesso;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.Authentication;
@@ -11,22 +12,28 @@ import java.util.UUID;
 @Component
 public class AutenticacaoHelper {
 
-    public UUID extrairUsuarioId(Authentication authentication) {
+    public AtorAutenticado extrairAtor(Authentication authentication) {
         Jwt jwt = extrairJwt(authentication);
-        return UUID.fromString(jwt.getSubject());
+        return new AtorAutenticado(
+                UUID.fromString(jwt.getSubject()),
+                PerfilAcesso.valueOf(jwt.getClaimAsString("perfil"))
+        );
+    }
+
+    public UUID extrairUsuarioId(Authentication authentication) {
+        return extrairAtor(authentication).usuarioId();
     }
 
     public PerfilAcesso extrairPerfil(Authentication authentication) {
-        Jwt jwt = extrairJwt(authentication);
-        return PerfilAcesso.valueOf(jwt.getClaimAsString("perfil"));
+        return extrairAtor(authentication).perfil();
     }
 
     public void exigirAcessoAoTitular(Authentication authentication, UUID titularId) {
-        if (extrairPerfil(authentication) == PerfilAcesso.GESTOR) {
+        AtorAutenticado ator = extrairAtor(authentication);
+        if (ator.isGestor()) {
             return;
         }
-        UUID usuarioId = extrairUsuarioId(authentication);
-        if (!usuarioId.equals(titularId)) {
+        if (!ator.usuarioId().equals(titularId)) {
             throw new AccessDeniedException("Acesso negado ao recurso de outro titular.");
         }
     }

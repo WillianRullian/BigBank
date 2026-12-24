@@ -8,7 +8,9 @@ import com.bigbank.api.dto.ContaDtos.TransacaoResponse;
 import com.bigbank.api.dto.ContaDtos.TransferenciaRequest;
 import com.bigbank.api.dto.ContaDtos.TransferenciaResponse;
 import com.bigbank.api.dto.ContaDtos.ValorOperacaoRequest;
+import com.bigbank.api.dto.PaginaResponse;
 import com.bigbank.api.security.AutenticacaoHelper;
+import com.bigbank.application.dto.Paginacao;
 import com.bigbank.application.dto.TransferirCommand;
 import com.bigbank.application.usecase.GerenciarContaUseCase;
 import com.bigbank.domain.model.conta.Conta;
@@ -58,8 +60,13 @@ public class ContaController {
     }
 
     @GetMapping
-    public List<ContaResponse> listarTodas() {
-        return useCase.listarTodas().stream().map(ContaResponse::from).toList();
+    public PaginaResponse<ContaResponse> listarTodas(
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size) {
+        return PaginaResponse.from(
+                useCase.listarTodasPaginado(Paginacao.of(page, size)),
+                ContaResponse::from
+        );
     }
 
     @GetMapping("/cliente/{clienteId}")
@@ -76,36 +83,39 @@ public class ContaController {
     @PostMapping("/{numero}/depositos")
     public ContaResponse depositar(
             @PathVariable long numero, @Valid @RequestBody ValorOperacaoRequest r, Authentication authentication) {
-        carregarAutorizada(numero, authentication);
-        return ContaResponse.from(useCase.depositar(numero, r.valor()));
+        return ContaResponse.from(useCase.depositar(numero, r.valor(), auth.extrairAtor(authentication)));
     }
 
     @PostMapping("/{numero}/saques")
     public ContaResponse sacar(
             @PathVariable long numero, @Valid @RequestBody ValorOperacaoRequest r, Authentication authentication) {
-        carregarAutorizada(numero, authentication);
-        return ContaResponse.from(useCase.sacar(numero, r.valor()));
+        return ContaResponse.from(useCase.sacar(numero, r.valor(), auth.extrairAtor(authentication)));
     }
 
     @PostMapping("/transferencias")
     public TransferenciaResponse transferir(
             @Valid @RequestBody TransferenciaRequest r, Authentication authentication) {
-        carregarAutorizada(r.contaOrigem(), authentication);
-        UUID id = useCase.transferir(new TransferirCommand(
-                r.contaOrigem(), r.contaDestino(), r.valor(), r.descricao()));
+        UUID id = useCase.transferir(
+                new TransferirCommand(r.contaOrigem(), r.contaDestino(), r.valor(), r.descricao()),
+                auth.extrairAtor(authentication)
+        );
         return new TransferenciaResponse(id, r.contaOrigem(), r.contaDestino(), r.valor());
     }
 
     @GetMapping("/{numero}/extrato")
-    public List<TransacaoResponse> extrato(
+    public PaginaResponse<TransacaoResponse> extrato(
             @PathVariable long numero,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant inicio,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant fim,
             @RequestParam(required = false) TipoTransacao tipo,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size,
             Authentication authentication) {
-        carregarAutorizada(numero, authentication);
-        return useCase.consultarExtrato(numero, inicio, fim, tipo).stream()
-                .map(TransacaoResponse::from).toList();
+        return PaginaResponse.from(
+                useCase.consultarExtratoPaginado(
+                        numero, inicio, fim, tipo, Paginacao.of(page, size), auth.extrairAtor(authentication)),
+                TransacaoResponse::from
+        );
     }
 
     @PostMapping("/{numero}/taxa-manutencao")

@@ -1,5 +1,7 @@
 package com.bigbank.infrastructure.persistence.adapter;
 
+import com.bigbank.application.dto.Pagina;
+import com.bigbank.application.dto.Paginacao;
 import com.bigbank.application.port.ProdutoRepository;
 import com.bigbank.domain.model.produto.CartaoCredito;
 import com.bigbank.domain.model.produto.Emprestimo;
@@ -11,6 +13,9 @@ import com.bigbank.domain.valueobject.TaxaPercentual;
 import com.bigbank.infrastructure.persistence.jpa.entity.ProdutoBancarioJpaEntity;
 import com.bigbank.infrastructure.persistence.jpa.repository.ProdutoBancarioSpringDataRepository;
 import jakarta.persistence.EntityManager;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
@@ -70,6 +75,13 @@ public class ProdutoRepositoryAdapter implements ProdutoRepository {
         return jpaRepository.findAll().stream()
                 .map(ProdutoRepositoryAdapter::toDomain)
                 .toList();
+    }
+
+    @Override
+    public Pagina<ProdutoBancario> listarPaginado(Paginacao paginacao) {
+        Pageable pageable = PaginacaoMapper.toPageable(paginacao, Sort.by(Sort.Direction.ASC, "tipo", "id"));
+        Page<ProdutoBancarioJpaEntity> page = jpaRepository.findAll(pageable);
+        return PaginacaoMapper.toPagina(page, ProdutoRepositoryAdapter::toDomain);
     }
 
     private static boolean deveAplicarLockEscrita() {

@@ -1,5 +1,7 @@
 package com.bigbank.application.port;
 
+import com.bigbank.application.dto.Pagina;
+import com.bigbank.application.dto.Paginacao;
 import com.bigbank.domain.model.produto.ProdutoBancario;
 
 import java.util.List;
@@ -19,4 +21,6 @@ public interface ProdutoRepository {
     List<ProdutoBancario> listarPorCliente(UUID clienteId);
 
     List<ProdutoBancario> listarTodos();
+
+    Pagina<ProdutoBancario> listarPaginado(Paginacao paginacao);
 }
