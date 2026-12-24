@@ -22,4 +22,7 @@ public interface ProdutoBancarioSpringDataRepository extends JpaRepository<Produ
     List<ProdutoBancarioJpaEntity> findAllByClienteIdForUpdate(@Param("clienteId") UUID clienteId);
 
     List<ProdutoBancarioJpaEntity> findAllByClienteId(UUID clienteId);
+
+    @Query("SELECT p.tipo, COUNT(p) FROM ProdutoBancarioJpaEntity p WHERE p.ativo = true GROUP BY p.tipo ORDER BY p.tipo ASC")
+    List<Object[]> contarAtivosPorTipo();
 }

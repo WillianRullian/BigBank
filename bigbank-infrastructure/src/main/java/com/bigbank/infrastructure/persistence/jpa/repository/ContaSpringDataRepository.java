@@ -24,4 +24,7 @@ public interface ContaSpringDataRepository extends JpaRepository<ContaJpaEntity,
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT c FROM ContaJpaEntity c WHERE c.clienteId = :clienteId ORDER BY c.numeroConta ASC")
     List<ContaJpaEntity> findAllByClienteIdForUpdate(@Param("clienteId") UUID clienteId);
+
+    @Query("SELECT c.tipo, COUNT(c), COALESCE(SUM(c.saldo), 0) FROM ContaJpaEntity c WHERE c.ativa = true GROUP BY c.tipo ORDER BY c.tipo ASC")
+    List<Object[]> resumirAtivasPorTipo();
 }

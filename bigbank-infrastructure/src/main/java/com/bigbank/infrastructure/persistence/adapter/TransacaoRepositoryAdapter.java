@@ -75,7 +75,7 @@ public class TransacaoRepositoryAdapter implements TransacaoRepository {
         };
     }
 
-    private static Transacao toDomain(TransacaoJpaEntity entity) {
+    static Transacao toDomain(TransacaoJpaEntity entity) {
         return new Transacao(
                 entity.getId(),
                 entity.getNumeroConta(),

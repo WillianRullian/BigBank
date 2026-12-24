@@ -14,10 +14,16 @@ public class AutenticacaoHelper {
 
     public AtorAutenticado extrairAtor(Authentication authentication) {
         Jwt jwt = extrairJwt(authentication);
-        return new AtorAutenticado(
-                UUID.fromString(jwt.getSubject()),
-                PerfilAcesso.valueOf(jwt.getClaimAsString("perfil"))
-        );
+        String subject = jwt.getSubject();
+        String perfilClaim = jwt.getClaimAsString("perfil");
+        if (subject == null || subject.isBlank() || perfilClaim == null || perfilClaim.isBlank()) {
+            throw new AccessDeniedException("Token JWT ausente ou inválido.");
+        }
+        try {
+            return new AtorAutenticado(UUID.fromString(subject), PerfilAcesso.valueOf(perfilClaim));
+        } catch (IllegalArgumentException ex) {
+            throw new AccessDeniedException("Token JWT ausente ou inválido.", ex);
+        }
     }
 
     public UUID extrairUsuarioId(Authentication authentication) {

@@ -1,5 +1,6 @@
 package com.bigbank.api.dto;
 
+import com.bigbank.application.dto.TitularResumoDto;
 import com.bigbank.domain.model.conta.Conta;
 import com.bigbank.domain.model.conta.ContaCorrente;
 import com.bigbank.domain.model.conta.ContaPoupanca;
@@ -139,5 +140,23 @@ public final class ContaDtos {
             long numeroConta,
             BigDecimal rendimentoAplicado
     ) {
+    }
+
+    public record TitularResumoResponse(
+            long numeroConta,
+            TipoConta tipo,
+            boolean ativa,
+            String nomeTitular,
+            String cpfMascarado
+    ) {
+        public static TitularResumoResponse from(TitularResumoDto dto) {
+            return new TitularResumoResponse(
+                    dto.numeroConta(),
+                    dto.tipo(),
+                    dto.ativa(),
+                    dto.nomeTitular(),
+                    dto.cpfMascarado()
+            );
+        }
     }
 }

@@ -94,10 +94,12 @@ public class GerenciarProdutoUseCase {
                     .orElseThrow(() -> new RecursoNaoEncontradoException(
                             "Conta não encontrada: " + numeroContaPagamento
                     ));
+            if (ator != null) {
+                ator.exigirAcessoAoTitular(conta.getClienteId());
+            }
             CartaoCredito cartao = buscarProdutoTipado(cartaoId, CartaoCredito.class);
 
             if (ator != null) {
-                ator.exigirAcessoAoTitular(conta.getClienteId());
                 ator.exigirAcessoAoTitular(cartao.getClienteId());
             }
 

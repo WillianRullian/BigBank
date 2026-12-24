@@ -3,6 +3,7 @@ package com.bigbank.application.usecase;
 import com.bigbank.application.dto.AtorAutenticado;
 import com.bigbank.application.dto.Pagina;
 import com.bigbank.application.dto.Paginacao;
+import com.bigbank.application.dto.TitularResumoDto;
 import com.bigbank.application.dto.TransferirCommand;
 import com.bigbank.application.exception.RecursoNaoEncontradoException;
 import com.bigbank.application.port.ClienteRepository;
@@ -17,6 +18,7 @@ import com.bigbank.domain.model.conta.ContaPoupanca;
 import com.bigbank.domain.model.conta.TipoTransacao;
 import com.bigbank.domain.model.conta.Transacao;
 import com.bigbank.domain.model.usuario.Cliente;
+import com.bigbank.domain.valueobject.Cpf;
 import com.bigbank.domain.valueobject.Dinheiro;
 import com.bigbank.domain.valueobject.TaxaPercentual;
 
@@ -96,6 +98,29 @@ public class GerenciarContaUseCase {
                 .orElseThrow(() -> new RecursoNaoEncontradoException("Conta não encontrada: " + numeroConta));
     }
 
+    public TitularResumoDto buscarTitularResumo(long numeroConta) {
+        return transactionRunner.executeReadOnly(() -> {
+            Conta conta = buscarPorNumero(numeroConta);
+            if (!conta.isAtiva()) {
+                throw new RecursoNaoEncontradoException("Conta não encontrada ou inativa.");
+            }
+            Cliente titular = clienteRepository.buscarPorId(conta.getClienteId())
+                    .orElseThrow(() -> new RecursoNaoEncontradoException("Cliente não encontrado: " + conta.getClienteId()));
+            return new TitularResumoDto(
+                    conta.getNumeroConta(),
+                    conta.getTipo(),
+                    conta.isAtiva(),
+                    titular.getNome(),
+                    mascararCpf(titular.getCpf())
+            );
+        });
+    }
+
+    private static String mascararCpf(Cpf cpf) {
+        String digitos = cpf.valor();
+        return "***." + digitos.substring(3, 6) + "." + digitos.substring(6, 9) + "-**";
+    }
+
     public List<Conta> listarPorCliente(UUID clienteId) {
         ValidacaoException.exigirNaoNulo(clienteId, "clienteId");
         return contaRepository.listarPorCliente(clienteId);
@@ -159,14 +184,16 @@ public class GerenciarContaUseCase {
             // Ordena o carregamento pelo número da conta para evitar deadlocks em transferências concorrentes
             if (comando.contaOrigem() < comando.contaDestino()) {
                 origem = buscarPorNumero(comando.contaOrigem());
+                if (ator != null) {
+                    ator.exigirAcessoAoTitular(origem.getClienteId());
+                }
                 destino = buscarPorNumero(comando.contaDestino());
             } else {
                 destino = buscarPorNumero(comando.contaDestino());
                 origem = buscarPorNumero(comando.contaOrigem());
-            }
-
-            if (ator != null) {
-                ator.exigirAcessoAoTitular(origem.getClienteId());
+                if (ator != null) {
+                    ator.exigirAcessoAoTitular(origem.getClienteId());
+                }
             }
 
             UUID transferenciaId = UUID.randomUUID();

@@ -17,6 +17,8 @@ import com.bigbank.application.dto.SimulacaoEmprestimoDto;
 import com.bigbank.application.usecase.GerenciarProdutoUseCase;
 import com.bigbank.domain.model.produto.ProdutoBancario;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -96,7 +98,9 @@ public class ProdutoController {
 
     @GetMapping("/investimentos/{id}/projecao")
     public ProjecaoInvestimentoResponse projetar(
-            @PathVariable UUID id, @RequestParam int meses, Authentication authentication) {
+            @PathVariable UUID id,
+            @RequestParam @Min(0) @Max(1200) int meses,
+            Authentication authentication) {
         return new ProjecaoInvestimentoResponse(
                 id, meses, useCase.projetarInvestimento(id, meses, auth.extrairAtor(authentication)).valor());
     }

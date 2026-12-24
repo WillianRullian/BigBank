@@ -27,7 +27,10 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -87,12 +90,13 @@ class AutenticarUsuarioUseCaseTest {
 
         UsuarioAutenticado porEmail = useCase.autenticar("MARIA@BIGBANK.COM", "Segredo@123");
         assertThat(porEmail.perfil()).isEqualTo(PerfilAcesso.CLIENTE);
-        assertThat(porEmail.identificador()).isEqualTo("52998224725");
+        assertThat(porEmail.identificador()).isEqualTo("maria@bigbank.com");
 
         when(clienteRepository.buscarPorCpf(new Cpf("52998224725"))).thenReturn(Optional.of(cliente));
 
         UsuarioAutenticado porCpf = useCase.autenticar("529.982.247-25", "Segredo@123");
         assertThat(porCpf.id()).isEqualTo(cliente.getId());
+        assertThat(porCpf.identificador()).isEqualTo("maria@bigbank.com");
         verifyNoInteractions(gestorRepository);
     }
 
@@ -101,9 +105,11 @@ class AutenticarUsuarioUseCaseTest {
     void deveRejeitarCredenciaisInvalidasOuInativo() {
         Gestor inativo = new Gestor(UUID.randomUUID(), "MAT-02", "Inativo", "inativo", "$2a$hash", false);
         when(gestorRepository.buscarPorLogin("inativo")).thenReturn(Optional.of(inativo));
+        when(passwordHasher.matches("12345678", "$2a$hash")).thenReturn(true);
 
         assertThatThrownBy(() -> useCase.autenticar("inativo", "12345678"))
                 .isInstanceOf(AutenticacaoException.class);
+        verify(passwordHasher).matches("12345678", "$2a$hash");
         assertThatThrownBy(() -> useCase.autenticar("  ", "12345678"))
                 .isInstanceOf(AutenticacaoException.class);
         assertThatThrownBy(() -> useCase.autenticar("admin", ""))
@@ -111,8 +117,9 @@ class AutenticarUsuarioUseCaseTest {
     }
 
     @Test
-    @DisplayName("deve cadastrar gestor validando unicidade de login e força mínima de senha")
+    @DisplayName("deve cadastrar gestor validando unicidade de login e matrícula e força mínima de senha")
     void deveCadastrarGestorComHashESemConflito() {
+        when(gestorRepository.existePorMatriculaFuncional("MAT-99")).thenReturn(false);
         when(gestorRepository.existePorLogin("carlos.adm")).thenReturn(false);
         when(passwordHasher.hash("SenhaSegura1")).thenReturn("hashed-pw");
         when(gestorRepository.inserir(any(Gestor.class))).thenAnswer(inv -> inv.getArgument(0));
@@ -126,6 +133,11 @@ class AutenticarUsuarioUseCaseTest {
         when(gestorRepository.existePorLogin("carlos.adm")).thenReturn(true);
         assertThatThrownBy(() -> useCase.cadastrarGestor("MAT-100", "Outro", "carlos.adm", "SenhaSegura1"))
                 .isInstanceOf(ConflitoNegocioException.class);
+
+        when(gestorRepository.existePorMatriculaFuncional("MAT-99")).thenReturn(true);
+        assertThatThrownBy(() -> useCase.cadastrarGestor("  MAT-99  ", "Outro", "outro.adm", "SenhaSegura1"))
+                .isInstanceOf(ConflitoNegocioException.class);
+        verify(gestorRepository, never()).existePorLogin("outro.adm");
 
         assertThatThrownBy(() -> useCase.cadastrarGestor("MAT-101", "Fraca", "novo", "1234567"))
                 .isInstanceOf(ValidacaoException.class);
@@ -151,7 +163,7 @@ class AutenticarUsuarioUseCaseTest {
         UsuarioAutenticado resultado = useCase.autenticar("529.982.247-25", "Segredo@123");
 
         assertThat(resultado.id()).isEqualTo(cliente.getId());
-        assertThat(resultado.identificador()).isEqualTo("52998224725");
+        assertThat(resultado.identificador()).isEqualTo("maria@bigbank.com");
         verify(clienteRepository).buscarPorCpf(new Cpf("52998224725"));
         verifyNoInteractions(gestorRepository);
     }
@@ -164,6 +176,7 @@ class AutenticarUsuarioUseCaseTest {
 
         verifyNoInteractions(gestorRepository);
         verifyNoInteractions(clienteRepository);
+        verify(passwordHasher).matches(eq("SenhaQualquer1"), anyString());
     }
 
     @Test
@@ -174,6 +187,20 @@ class AutenticarUsuarioUseCaseTest {
 
         verifyNoInteractions(gestorRepository);
         verifyNoInteractions(clienteRepository);
+        verify(passwordHasher).matches(eq("SenhaQualquer1"), anyString());
+    }
+
+    @Test
+    @DisplayName("deve rejeitar CPF envolvido por lixo sem fazer fallback para repositório de clientes")
+    void deveRejeitarCpfComLixoAoRedorSemConsultarCliente() {
+        when(gestorRepository.buscarPorLogin("foo52998224725bar")).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> useCase.autenticar("foo52998224725bar", "SenhaQualquer1"))
+                .isInstanceOf(AutenticacaoException.class);
+
+        verify(gestorRepository).buscarPorLogin("foo52998224725bar");
+        verifyNoInteractions(clienteRepository);
+        verify(passwordHasher).matches(eq("SenhaQualquer1"), anyString());
     }
 
     @Test

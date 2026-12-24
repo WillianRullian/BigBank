@@ -8,10 +8,16 @@ import com.bigbank.domain.exception.LimiteExcedidoException;
 import com.bigbank.domain.exception.RegraNegocioException;
 import com.bigbank.domain.exception.SaldoInsuficienteException;
 import com.bigbank.domain.exception.ValidacaoException;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
+import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.validation.FieldError;
+import org.springframework.web.ErrorResponse;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -27,6 +33,8 @@ import java.util.stream.Collectors;
  */
 @RestControllerAdvice
 public class GlobalExceptionHandler {
+
+    private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
 
     @ExceptionHandler(ValidacaoException.class)
     public ProblemDetail handleValidacao(ValidacaoException ex) {
@@ -53,7 +61,7 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(MethodArgumentTypeMismatchException.class)
     public ProblemDetail handleTipoParametroInvalido(MethodArgumentTypeMismatchException ex) {
-        String detalhe = "Parâmetro '" + ex.getName() + "' possui valor inválido: " + ex.getValue();
+        String detalhe = "Valor inválido para o parâmetro '" + ex.getName() + "'.";
         return criarProblem(HttpStatus.BAD_REQUEST, "Parâmetro inválido", detalhe, "validacao-parametro");
     }
 
@@ -87,6 +95,16 @@ public class GlobalExceptionHandler {
         return criarProblem(HttpStatus.CONFLICT, "Conflito de negócio", ex.getMessage(), "conflito");
     }
 
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    public ProblemDetail handleIntegridadeDados(DataIntegrityViolationException ex) {
+        return criarProblem(
+                HttpStatus.CONFLICT,
+                "Conflito de integridade",
+                "Operação viola restrição de integridade de dados.",
+                "conflito"
+        );
+    }
+
     @ExceptionHandler({
             SaldoInsuficienteException.class,
             LimiteExcedidoException.class,
@@ -99,6 +117,31 @@ public class GlobalExceptionHandler {
                 ex.getMessage(),
                 "regra-negocio"
         );
+    }
+
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    public ProblemDetail handleCorpoInvalido(HttpMessageNotReadableException ex) {
+        return criarProblem(
+                HttpStatus.BAD_REQUEST,
+                "Corpo da requisição inválido",
+                "Não foi possível interpretar o JSON enviado.",
+                "validacao"
+        );
+    }
+
+    @ExceptionHandler(Exception.class)
+    public ResponseEntity<ProblemDetail> handleErroInterno(Exception ex) {
+        if (ex instanceof ErrorResponse errorResponse) {
+            return ResponseEntity.status(errorResponse.getStatusCode()).body(errorResponse.getBody());
+        }
+        log.error("Erro interno inesperado ao processar a solicitação.", ex);
+        ProblemDetail problem = criarProblem(
+                HttpStatus.INTERNAL_SERVER_ERROR,
+                "Erro interno",
+                "Erro interno ao processar a solicitação.",
+                "erro-interno"
+        );
+        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(problem);
     }
 
     private static ProblemDetail criarProblem(HttpStatus status, String title, String detail, String slug) {

@@ -27,6 +27,8 @@ public interface ClienteSpringDataRepository extends JpaRepository<ClienteJpaEnt
 
     Page<ClienteJpaEntity> findAllByAtivoTrue(Pageable pageable);
 
+    long countByAtivoTrue();
+
     boolean existsByCpf(String cpf);
 
     boolean existsByEmail(String email);

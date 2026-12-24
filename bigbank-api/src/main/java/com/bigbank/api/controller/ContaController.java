@@ -4,6 +4,7 @@ import com.bigbank.api.dto.ContaDtos.AbrirContaCorrenteRequest;
 import com.bigbank.api.dto.ContaDtos.AbrirContaPoupancaRequest;
 import com.bigbank.api.dto.ContaDtos.ContaResponse;
 import com.bigbank.api.dto.ContaDtos.RendimentoResponse;
+import com.bigbank.api.dto.ContaDtos.TitularResumoResponse;
 import com.bigbank.api.dto.ContaDtos.TransacaoResponse;
 import com.bigbank.api.dto.ContaDtos.TransferenciaRequest;
 import com.bigbank.api.dto.ContaDtos.TransferenciaResponse;
@@ -73,6 +74,11 @@ public class ContaController {
     public List<ContaResponse> listarPorCliente(@PathVariable UUID clienteId, Authentication authentication) {
         auth.exigirAcessoAoTitular(authentication, clienteId);
         return useCase.listarPorCliente(clienteId).stream().map(ContaResponse::from).toList();
+    }
+
+    @GetMapping("/{numero}/titular-resumo")
+    public TitularResumoResponse titularResumo(@PathVariable long numero) {
+        return TitularResumoResponse.from(useCase.buscarTitularResumo(numero));
     }
 
     @GetMapping("/{numero}")
