@@ -60,10 +60,14 @@ export function listClientes(
   );
 }
 
-export function simulateLoan(payload: SimularEmprestimoRequest): Promise<SimulacaoEmprestimoDto> {
+export function simulateLoan(
+  payload: SimularEmprestimoRequest,
+  options: { signal?: AbortSignal } = {},
+): Promise<SimulacaoEmprestimoDto> {
   return apiRequest<SimulacaoEmprestimoDto>('/api/v1/produtos/emprestimos/simulacao', {
     method: 'POST',
     body: payload,
+    signal: options.signal,
   });
 }
 

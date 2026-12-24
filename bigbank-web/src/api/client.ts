@@ -62,7 +62,10 @@ export async function apiRequest<T>(path: string, options: ApiRequestOptions = {
       headers,
       body: serializedBody,
     });
-  } catch {
+  } catch (error) {
+    if (error instanceof DOMException && error.name === 'AbortError') {
+      throw error;
+    }
     throw new ApiError({
       status: 0,
       title: 'Falha de conexão',

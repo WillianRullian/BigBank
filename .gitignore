@@ -44,3 +44,4 @@ Thumbs.db
 # Frontend (bigbank-web)
 bigbank-web/node_modules/
 bigbank-web/dist/
+bigbank-web/*.tsbuildinfo

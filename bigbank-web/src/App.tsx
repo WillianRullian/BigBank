@@ -1,31 +1,64 @@
-import { ThemeToggle, StatusBadge } from '@/components/ui';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { AppShell } from '@/components/layout/AppShell';
+import { AuthProvider, getHomePathForRole, useAuth } from '@/features/auth/AuthContext';
+import { LoginPage } from '@/features/auth/LoginPage';
+import { AuthLoadingScreen, RequireAuth } from '@/features/auth/RequireAuth';
+import { ClientDashboardPage } from '@/features/client/ClientDashboardPage';
+import { GestorDashboardPage } from '@/features/gestor/GestorDashboardPage';
+import { SimulatorPage } from '@/features/simulator/SimulatorPage';
+
+const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: {
+      retry: 1,
+      refetchOnWindowFocus: false,
+      staleTime: 15_000,
+    },
+  },
+});
+
+function RootRedirect() {
+  const { isAuthenticated, isHydrating, usuario } = useAuth();
+
+  if (isHydrating) {
+    return <AuthLoadingScreen />;
+  }
+
+  if (isAuthenticated && usuario) {
+    return <Navigate to={getHomePathForRole(usuario.perfil)} replace />;
+  }
+
+  return <Navigate to="/login" replace />;
+}
 
 export function App() {
   return (
-    <div className="min-h-screen bg-[var(--bb-bg)] text-[var(--bb-fg-primary)]">
-      <header className="border-b border-[var(--bb-border)] bg-[var(--bb-surface)]">
-        <div className="mx-auto flex max-w-5xl items-center justify-between px-6 py-4">
-          <div className="flex items-center gap-3">
-            <span className="font-display text-lg font-bold tracking-tight text-[var(--bb-accent)]">
-              BigBank
-            </span>
-            <StatusBadge tone="brass">Internet Banking</StatusBadge>
-          </div>
-          <ThemeToggle />
-        </div>
-      </header>
+    <QueryClientProvider client={queryClient}>
+      <BrowserRouter>
+        <AuthProvider>
+          <Routes>
+            <Route path="/" element={<RootRedirect />} />
+            <Route path="/login" element={<LoginPage />} />
+            <Route path="/simulador" element={<SimulatorPage />} />
 
-      <main className="mx-auto flex max-w-5xl flex-col gap-4 px-6 py-12">
-        <h1 className="text-3xl font-bold text-[var(--bb-fg-primary)]">
-          BigBank — Fundação Web pronta
-        </h1>
-        <p className="max-w-2xl text-sm text-[var(--bb-fg-secondary)]">
-          Estrutura base do frontend configurada com design system Private Banking Ledger,
-          camada de API tipada e componentes acessíveis. As rotas e telas de autenticação
-          serão adicionadas no próximo milestone.
-        </p>
-      </main>
-    </div>
+            <Route element={<RequireAuth allowedRoles={['CLIENTE']} />}>
+              <Route element={<AppShell />}>
+                <Route path="/app" element={<ClientDashboardPage />} />
+              </Route>
+            </Route>
+
+            <Route element={<RequireAuth allowedRoles={['GESTOR']} />}>
+              <Route element={<AppShell />}>
+                <Route path="/backoffice" element={<GestorDashboardPage />} />
+              </Route>
+            </Route>
+
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Routes>
+        </AuthProvider>
+      </BrowserRouter>
+    </QueryClientProvider>
   );
 }
 
