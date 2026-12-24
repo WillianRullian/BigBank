@@ -12,4 +12,8 @@ public interface TransactionRunner {
             return null;
         });
     }
+
+    default <T> T executeReadOnly(Supplier<T> action) {
+        return execute(action);
+    }
 }

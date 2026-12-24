@@ -8,6 +8,7 @@ import com.bigbank.application.port.ClienteRepository;
 import com.bigbank.application.port.ContaRepository;
 import com.bigbank.application.port.PasswordHasher;
 import com.bigbank.application.port.ProdutoRepository;
+import com.bigbank.application.port.TransactionRunner;
 import com.bigbank.domain.exception.ValidacaoException;
 import com.bigbank.domain.model.conta.ContaCorrente;
 import com.bigbank.domain.model.produto.CartaoCredito;
@@ -28,6 +29,7 @@ import java.time.YearMonth;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.Supplier;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -48,11 +50,20 @@ class GerenciarClienteUseCaseTest {
     @Mock
     private PasswordHasher passwordHasher;
 
+    private final TransactionRunner directTransactionRunner = new TransactionRunner() {
+        @Override
+        public <T> T execute(Supplier<T> action) {
+            return action.get();
+        }
+    };
+
     private GerenciarClienteUseCase useCase;
 
     @BeforeEach
     void setUp() {
-        useCase = new GerenciarClienteUseCase(clienteRepository, contaRepository, produtoRepository, passwordHasher);
+        useCase = new GerenciarClienteUseCase(
+                clienteRepository, contaRepository, produtoRepository, passwordHasher, directTransactionRunner
+        );
     }
 
     @Test
@@ -65,7 +76,7 @@ class GerenciarClienteUseCaseTest {
         when(clienteRepository.existePorCpf(new Cpf("52998224725"))).thenReturn(false);
         when(clienteRepository.existePorEmail(new Email("maria@bigbank.com"))).thenReturn(false);
         when(passwordHasher.hash("SenhaForte1")).thenReturn("$2a$hash");
-        when(clienteRepository.salvar(any(Cliente.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(clienteRepository.inserir(any(Cliente.class))).thenAnswer(inv -> inv.getArgument(0));
 
         Cliente salvo = useCase.cadastrar(cmd);
         assertThat(salvo.getSenhaHash()).isEqualTo("$2a$hash");

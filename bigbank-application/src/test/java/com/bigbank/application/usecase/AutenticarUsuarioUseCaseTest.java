@@ -113,13 +113,13 @@ class AutenticarUsuarioUseCaseTest {
     void deveCadastrarGestorComHashESemConflito() {
         when(gestorRepository.existePorLogin("carlos.adm")).thenReturn(false);
         when(passwordHasher.hash("SenhaSegura1")).thenReturn("hashed-pw");
-        when(gestorRepository.salvar(any(Gestor.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(gestorRepository.inserir(any(Gestor.class))).thenAnswer(inv -> inv.getArgument(0));
 
         Gestor salvo = useCase.cadastrarGestor("MAT-99", "Carlos Admin", "Carlos.Adm", "SenhaSegura1");
 
         assertThat(salvo.getLogin()).isEqualTo("carlos.adm");
         assertThat(salvo.getSenhaHash()).isEqualTo("hashed-pw");
-        verify(gestorRepository).salvar(any(Gestor.class));
+        verify(gestorRepository).inserir(any(Gestor.class));
 
         when(gestorRepository.existePorLogin("carlos.adm")).thenReturn(true);
         assertThatThrownBy(() -> useCase.cadastrarGestor("MAT-100", "Outro", "carlos.adm", "SenhaSegura1"))

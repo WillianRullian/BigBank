@@ -55,16 +55,18 @@ public class GerenciarContaUseCase {
             BigDecimal limiteChequeEspecial,
             BigDecimal taxaManutencaoMensal
     ) {
-        exigirClienteAtivo(clienteId);
-        long numeroConta = contaRepository.proximoNumeroConta();
-        ContaCorrente conta = ContaCorrente.abrir(
-                numeroConta,
-                clienteId,
-                Dinheiro.de(limiteChequeEspecial),
-                Dinheiro.de(taxaManutencaoMensal),
-                Instant.now(clock)
-        );
-        return (ContaCorrente) contaRepository.salvar(conta);
+        return transactionRunner.execute(() -> {
+            exigirClienteAtivo(clienteId);
+            long numeroConta = contaRepository.proximoNumeroConta();
+            ContaCorrente conta = ContaCorrente.abrir(
+                    numeroConta,
+                    clienteId,
+                    Dinheiro.de(limiteChequeEspecial),
+                    Dinheiro.de(taxaManutencaoMensal),
+                    Instant.now(clock)
+            );
+            return (ContaCorrente) contaRepository.inserir(conta);
+        });
     }
 
     public ContaPoupanca abrirContaPoupanca(
@@ -72,16 +74,18 @@ public class GerenciarContaUseCase {
             BigDecimal taxaRendimentoPercentual,
             int diaRendimento
     ) {
-        exigirClienteAtivo(clienteId);
-        long numeroConta = contaRepository.proximoNumeroConta();
-        ContaPoupanca conta = ContaPoupanca.abrir(
-                numeroConta,
-                clienteId,
-                TaxaPercentual.dePercentual(taxaRendimentoPercentual),
-                diaRendimento,
-                Instant.now(clock)
-        );
-        return (ContaPoupanca) contaRepository.salvar(conta);
+        return transactionRunner.execute(() -> {
+            exigirClienteAtivo(clienteId);
+            long numeroConta = contaRepository.proximoNumeroConta();
+            ContaPoupanca conta = ContaPoupanca.abrir(
+                    numeroConta,
+                    clienteId,
+                    TaxaPercentual.dePercentual(taxaRendimentoPercentual),
+                    diaRendimento,
+                    Instant.now(clock)
+            );
+            return (ContaPoupanca) contaRepository.inserir(conta);
+        });
     }
 
     public Conta buscarPorNumero(long numeroConta) {

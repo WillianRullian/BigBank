@@ -38,9 +38,12 @@ public class ApplicationConfig {
             ClienteRepository clienteRepository,
             ContaRepository contaRepository,
             ProdutoRepository produtoRepository,
-            PasswordHasher passwordHasher
+            PasswordHasher passwordHasher,
+            TransactionRunner transactionRunner
     ) {
-        return new GerenciarClienteUseCase(clienteRepository, contaRepository, produtoRepository, passwordHasher);
+        return new GerenciarClienteUseCase(
+                clienteRepository, contaRepository, produtoRepository, passwordHasher, transactionRunner
+        );
     }
 
     @Bean

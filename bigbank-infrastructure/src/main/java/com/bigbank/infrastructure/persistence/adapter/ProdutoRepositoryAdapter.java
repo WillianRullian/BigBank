@@ -10,7 +10,10 @@ import com.bigbank.domain.valueobject.Dinheiro;
 import com.bigbank.domain.valueobject.TaxaPercentual;
 import com.bigbank.infrastructure.persistence.jpa.entity.ProdutoBancarioJpaEntity;
 import com.bigbank.infrastructure.persistence.jpa.repository.ProdutoBancarioSpringDataRepository;
+import jakarta.persistence.EntityManager;
 import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.time.YearMonth;
 import java.util.List;
@@ -21,9 +24,22 @@ import java.util.UUID;
 public class ProdutoRepositoryAdapter implements ProdutoRepository {
 
     private final ProdutoBancarioSpringDataRepository jpaRepository;
+    private final EntityManager entityManager;
 
-    public ProdutoRepositoryAdapter(ProdutoBancarioSpringDataRepository jpaRepository) {
+    public ProdutoRepositoryAdapter(
+            ProdutoBancarioSpringDataRepository jpaRepository,
+            EntityManager entityManager
+    ) {
         this.jpaRepository = jpaRepository;
+        this.entityManager = entityManager;
+    }
+
+    @Override
+    @Transactional
+    public ProdutoBancario inserir(ProdutoBancario produto) {
+        ProdutoBancarioJpaEntity entity = toEntity(produto);
+        entityManager.persist(entity);
+        return toDomain(entity);
     }
 
     @Override
@@ -33,12 +49,18 @@ public class ProdutoRepositoryAdapter implements ProdutoRepository {
 
     @Override
     public Optional<ProdutoBancario> buscarPorId(UUID id) {
-        return jpaRepository.findById(id).map(ProdutoRepositoryAdapter::toDomain);
+        Optional<ProdutoBancarioJpaEntity> encontrado = deveAplicarLockEscrita()
+                ? jpaRepository.findByIdForUpdate(id)
+                : jpaRepository.findById(id);
+        return encontrado.map(ProdutoRepositoryAdapter::toDomain);
     }
 
     @Override
     public List<ProdutoBancario> listarPorCliente(UUID clienteId) {
-        return jpaRepository.findAllByClienteId(clienteId).stream()
+        List<ProdutoBancarioJpaEntity> produtos = deveAplicarLockEscrita()
+                ? jpaRepository.findAllByClienteIdForUpdate(clienteId)
+                : jpaRepository.findAllByClienteId(clienteId);
+        return produtos.stream()
                 .map(ProdutoRepositoryAdapter::toDomain)
                 .toList();
     }
@@ -48,6 +70,11 @@ public class ProdutoRepositoryAdapter implements ProdutoRepository {
         return jpaRepository.findAll().stream()
                 .map(ProdutoRepositoryAdapter::toDomain)
                 .toList();
+    }
+
+    private static boolean deveAplicarLockEscrita() {
+        return TransactionSynchronizationManager.isActualTransactionActive()
+                && !TransactionSynchronizationManager.isCurrentTransactionReadOnly();
     }
 
     private static ProdutoBancarioJpaEntity toEntity(ProdutoBancario produto) {

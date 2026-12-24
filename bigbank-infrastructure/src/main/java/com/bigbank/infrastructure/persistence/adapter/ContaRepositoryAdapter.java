@@ -13,6 +13,7 @@ import com.bigbank.infrastructure.persistence.jpa.repository.ContaSpringDataRepo
 import com.bigbank.infrastructure.persistence.jpa.repository.TransacaoSpringDataRepository;
 import jakarta.persistence.EntityManager;
 import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.util.List;
@@ -37,6 +38,21 @@ public class ContaRepositoryAdapter implements ContaRepository {
     }
 
     @Override
+    @Transactional
+    public Conta inserir(Conta conta) {
+        ContaJpaEntity entity = toEntity(conta);
+        entityManager.persist(entity);
+        List<Transacao> pendentes = conta.getTransacoesPendentes();
+        if (!pendentes.isEmpty()) {
+            for (Transacao tx : pendentes) {
+                entityManager.persist(toTransacaoEntity(tx));
+            }
+            conta.limparTransacoesPendentes();
+        }
+        return toDomain(entity);
+    }
+
+    @Override
     public Conta salvar(Conta conta) {
         ContaJpaEntity salvo = contaJpaRepository.save(toEntity(conta));
         List<Transacao> pendentes = conta.getTransacoesPendentes();
@@ -57,7 +73,7 @@ public class ContaRepositoryAdapter implements ContaRepository {
 
     @Override
     public Optional<Conta> buscarPorNumero(long numeroConta) {
-        Optional<ContaJpaEntity> encontrada = TransactionSynchronizationManager.isActualTransactionActive()
+        Optional<ContaJpaEntity> encontrada = deveAplicarLockEscrita()
                 ? contaJpaRepository.findByNumeroContaForUpdate(numeroConta)
                 : contaJpaRepository.findByNumeroConta(numeroConta);
         return encontrada.map(ContaRepositoryAdapter::toDomain);
@@ -65,9 +81,17 @@ public class ContaRepositoryAdapter implements ContaRepository {
 
     @Override
     public List<Conta> listarPorCliente(UUID clienteId) {
-        return contaJpaRepository.findAllByClienteId(clienteId).stream()
+        List<ContaJpaEntity> contas = deveAplicarLockEscrita()
+                ? contaJpaRepository.findAllByClienteIdForUpdate(clienteId)
+                : contaJpaRepository.findAllByClienteId(clienteId);
+        return contas.stream()
                 .map(ContaRepositoryAdapter::toDomain)
                 .toList();
+    }
+
+    private static boolean deveAplicarLockEscrita() {
+        return TransactionSynchronizationManager.isActualTransactionActive()
+                && !TransactionSynchronizationManager.isCurrentTransactionReadOnly();
     }
 
     @Override

@@ -8,6 +8,7 @@ import com.bigbank.application.port.ClienteRepository;
 import com.bigbank.application.port.ContaRepository;
 import com.bigbank.application.port.PasswordHasher;
 import com.bigbank.application.port.ProdutoRepository;
+import com.bigbank.application.port.TransactionRunner;
 import com.bigbank.domain.exception.ValidacaoException;
 import com.bigbank.domain.model.conta.Conta;
 import com.bigbank.domain.model.produto.CartaoCredito;
@@ -30,17 +31,20 @@ public class GerenciarClienteUseCase {
     private final ContaRepository contaRepository;
     private final ProdutoRepository produtoRepository;
     private final PasswordHasher passwordHasher;
+    private final TransactionRunner transactionRunner;
 
     public GerenciarClienteUseCase(
             ClienteRepository clienteRepository,
             ContaRepository contaRepository,
             ProdutoRepository produtoRepository,
-            PasswordHasher passwordHasher
+            PasswordHasher passwordHasher,
+            TransactionRunner transactionRunner
     ) {
         this.clienteRepository = Objects.requireNonNull(clienteRepository, "clienteRepository");
         this.contaRepository = Objects.requireNonNull(contaRepository, "contaRepository");
         this.produtoRepository = Objects.requireNonNull(produtoRepository, "produtoRepository");
         this.passwordHasher = Objects.requireNonNull(passwordHasher, "passwordHasher");
+        this.transactionRunner = Objects.requireNonNull(transactionRunner, "transactionRunner");
     }
 
     public Cliente cadastrar(CadastrarClienteCommand comando) {
@@ -67,22 +71,24 @@ public class GerenciarClienteUseCase {
                 email,
                 senhaHash
         );
-        return clienteRepository.salvar(novoCliente);
+        return clienteRepository.inserir(novoCliente);
     }
 
     public Cliente atualizar(UUID clienteId, AtualizarClienteCommand comando) {
         ValidacaoException.exigirNaoNulo(comando, "comando");
-        Cliente cliente = buscarPorId(clienteId);
-        Email novoEmail = new Email(comando.email());
+        return transactionRunner.execute(() -> {
+            Cliente cliente = buscarPorId(clienteId);
+            Email novoEmail = new Email(comando.email());
 
-        clienteRepository.buscarPorEmail(novoEmail)
-                .filter(outro -> !outro.getId().equals(clienteId))
-                .ifPresent(_ -> {
-                    throw new ConflitoNegocioException("E-mail já está em uso por outro cliente.");
-                });
+            clienteRepository.buscarPorEmail(novoEmail)
+                    .filter(outro -> !outro.getId().equals(clienteId))
+                    .ifPresent(_ -> {
+                        throw new ConflitoNegocioException("E-mail já está em uso por outro cliente.");
+                    });
 
-        cliente.atualizarDadosCadastrais(comando.nome(), comando.endereco(), comando.telefone(), novoEmail);
-        return clienteRepository.salvar(cliente);
+            cliente.atualizarDadosCadastrais(comando.nome(), comando.endereco(), comando.telefone(), novoEmail);
+            return clienteRepository.salvar(cliente);
+        });
     }
 
     public Cliente buscarPorId(UUID clienteId) {
@@ -99,39 +105,42 @@ public class GerenciarClienteUseCase {
      * Desativa um cliente após verificar ausência de saldo em contas e pendências em produtos de crédito.
      */
     public void desativar(UUID clienteId) {
-        Cliente cliente = buscarPorId(clienteId);
-        if (!cliente.isAtivo()) {
-            return;
-        }
-
-        List<Conta> contas = contaRepository.listarPorCliente(clienteId);
-        boolean possuiSaldoPendente = contas.stream().anyMatch(c -> !c.getSaldo().isZero());
-        if (possuiSaldoPendente) {
-            throw new ConflitoNegocioException(
-                    "Cliente possui conta(s) com saldo diferente de zero e não pode ser desativado."
-            );
-        }
-
-        List<ProdutoBancario> produtos = produtoRepository.listarPorCliente(clienteId);
-        for (ProdutoBancario produto : produtos) {
-            validarSemPendenciaProduto(produto);
-        }
-
-        for (Conta conta : contas) {
-            if (conta.isAtiva()) {
-                conta.desativar();
-                contaRepository.salvar(conta);
+        transactionRunner.executeVoid(() -> {
+            // Ordem global de locks: Cliente -> Contas (numeroConta ASC) -> Produtos (id ASC)
+            Cliente cliente = buscarPorId(clienteId);
+            if (!cliente.isAtivo()) {
+                return;
             }
-        }
-        for (ProdutoBancario produto : produtos) {
-            if (produto.isAtivo()) {
-                produto.cancelar();
-                produtoRepository.salvar(produto);
-            }
-        }
 
-        cliente.desativar();
-        clienteRepository.salvar(cliente);
+            List<Conta> contas = contaRepository.listarPorCliente(clienteId);
+            boolean possuiSaldoPendente = contas.stream().anyMatch(c -> !c.getSaldo().isZero());
+            if (possuiSaldoPendente) {
+                throw new ConflitoNegocioException(
+                        "Cliente possui conta(s) com saldo diferente de zero e não pode ser desativado."
+                );
+            }
+
+            List<ProdutoBancario> produtos = produtoRepository.listarPorCliente(clienteId);
+            for (ProdutoBancario produto : produtos) {
+                validarSemPendenciaProduto(produto);
+            }
+
+            for (Conta conta : contas) {
+                if (conta.isAtiva()) {
+                    conta.desativar();
+                    contaRepository.salvar(conta);
+                }
+            }
+            for (ProdutoBancario produto : produtos) {
+                if (produto.isAtivo()) {
+                    produto.cancelar();
+                    produtoRepository.salvar(produto);
+                }
+            }
+
+            cliente.desativar();
+            clienteRepository.salvar(cliente);
+        });
     }
 
     private static void validarSemPendenciaProduto(ProdutoBancario produto) {

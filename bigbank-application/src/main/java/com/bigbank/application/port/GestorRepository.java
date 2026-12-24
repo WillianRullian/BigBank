@@ -9,6 +9,10 @@ public interface GestorRepository {
 
     Gestor salvar(Gestor gestor);
 
+    default Gestor inserir(Gestor gestor) {
+        return salvar(gestor);
+    }
+
     Optional<Gestor> buscarPorId(UUID id);
 
     Optional<Gestor> buscarPorLogin(String login);

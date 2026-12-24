@@ -77,7 +77,7 @@ class GerenciarContaUseCaseTest {
         );
         when(clienteRepository.buscarPorId(clienteId)).thenReturn(Optional.of(ativo));
         when(contaRepository.proximoNumeroConta()).thenReturn(1001L);
-        when(contaRepository.salvar(any(Conta.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(contaRepository.inserir(any(Conta.class))).thenAnswer(inv -> inv.getArgument(0));
 
         ContaCorrente aberta = useCase.abrirContaCorrente(clienteId, new BigDecimal("500.00"), new BigDecimal("19.90"));
 

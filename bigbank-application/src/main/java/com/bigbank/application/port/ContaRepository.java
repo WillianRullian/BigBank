@@ -10,6 +10,10 @@ public interface ContaRepository {
 
     Conta salvar(Conta conta);
 
+    default Conta inserir(Conta conta) {
+        return salvar(conta);
+    }
+
     Optional<Conta> buscarPorId(UUID id);
 
     Optional<Conta> buscarPorNumero(long numeroConta);

@@ -4,7 +4,9 @@ import com.bigbank.application.port.GestorRepository;
 import com.bigbank.domain.model.usuario.Gestor;
 import com.bigbank.infrastructure.persistence.jpa.entity.GestorJpaEntity;
 import com.bigbank.infrastructure.persistence.jpa.repository.GestorSpringDataRepository;
+import jakarta.persistence.EntityManager;
 import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
 import java.time.Instant;
@@ -15,28 +17,44 @@ import java.util.UUID;
 public class GestorRepositoryAdapter implements GestorRepository {
 
     private final GestorSpringDataRepository jpaRepository;
+    private final EntityManager entityManager;
     private final Clock clock;
 
-    public GestorRepositoryAdapter(GestorSpringDataRepository jpaRepository, Clock clock) {
+    public GestorRepositoryAdapter(
+            GestorSpringDataRepository jpaRepository,
+            EntityManager entityManager,
+            Clock clock
+    ) {
         this.jpaRepository = jpaRepository;
+        this.entityManager = entityManager;
         this.clock = clock;
     }
 
     @Override
-    public Gestor salvar(Gestor gestor) {
-        Instant criadoEm = jpaRepository.findById(gestor.getId())
-                .map(GestorJpaEntity::getCriadoEm)
-                .orElseGet(() -> Instant.now(clock));
+    @Transactional
+    public Gestor inserir(Gestor gestor) {
+        GestorJpaEntity entity = toEntity(gestor, Instant.now(clock));
+        entityManager.persist(entity);
+        return toDomain(entity);
+    }
 
-        GestorJpaEntity entity = new GestorJpaEntity(
-                gestor.getId(),
-                gestor.getMatriculaFuncional(),
-                gestor.getNome(),
-                gestor.getLogin(),
-                gestor.getSenhaHash(),
-                gestor.isAtivo(),
-                criadoEm
-        );
+    @Override
+    @Transactional
+    public Gestor salvar(Gestor gestor) {
+        Optional<GestorJpaEntity> existente = jpaRepository.findById(gestor.getId());
+        if (existente.isPresent()) {
+            GestorJpaEntity entity = existente.get();
+            entity.atualizarDados(
+                    gestor.getMatriculaFuncional(),
+                    gestor.getNome(),
+                    gestor.getLogin(),
+                    gestor.getSenhaHash(),
+                    gestor.isAtivo()
+            );
+            return toDomain(jpaRepository.save(entity));
+        }
+
+        GestorJpaEntity entity = toEntity(gestor, Instant.now(clock));
         return toDomain(jpaRepository.save(entity));
     }
 
@@ -58,6 +76,18 @@ public class GestorRepositoryAdapter implements GestorRepository {
     @Override
     public boolean existePorMatriculaFuncional(String matriculaFuncional) {
         return jpaRepository.existsByMatriculaFuncional(matriculaFuncional);
+    }
+
+    private static GestorJpaEntity toEntity(Gestor gestor, Instant criadoEm) {
+        return new GestorJpaEntity(
+                gestor.getId(),
+                gestor.getMatriculaFuncional(),
+                gestor.getNome(),
+                gestor.getLogin(),
+                gestor.getSenhaHash(),
+                gestor.isAtivo(),
+                criadoEm
+        );
     }
 
     private static Gestor toDomain(GestorJpaEntity entity) {

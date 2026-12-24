@@ -10,6 +10,10 @@ public interface ProdutoRepository {
 
     ProdutoBancario salvar(ProdutoBancario produto);
 
+    default ProdutoBancario inserir(ProdutoBancario produto) {
+        return salvar(produto);
+    }
+
     Optional<ProdutoBancario> buscarPorId(UUID id);
 
     List<ProdutoBancario> listarPorCliente(UUID clienteId);

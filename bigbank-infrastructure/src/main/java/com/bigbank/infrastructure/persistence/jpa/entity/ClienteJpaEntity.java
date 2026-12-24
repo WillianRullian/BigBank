@@ -70,6 +70,26 @@ public class ClienteJpaEntity {
         this.criadoEm = criadoEm;
     }
 
+    public void atualizarDados(
+            String nome,
+            String cpf,
+            LocalDate dataNascimento,
+            String endereco,
+            String telefone,
+            String email,
+            String senhaHash,
+            boolean ativo
+    ) {
+        this.nome = nome;
+        this.cpf = cpf;
+        this.dataNascimento = dataNascimento;
+        this.endereco = endereco;
+        this.telefone = telefone;
+        this.email = email;
+        this.senhaHash = senhaHash;
+        this.ativo = ativo;
+    }
+
     public UUID getId() {
         return id;
     }

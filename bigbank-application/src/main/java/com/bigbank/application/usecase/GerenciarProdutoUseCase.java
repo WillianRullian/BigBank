@@ -52,25 +52,30 @@ public class GerenciarProdutoUseCase {
     }
 
     public CartaoCredito contratarCartao(UUID clienteId, YearMonth validade, BigDecimal limiteTotal) {
-        exigirClienteAtivo(clienteId);
-        CartaoCredito cartao = CartaoCredito.contratar(clienteId, validade, Dinheiro.de(limiteTotal));
-        return (CartaoCredito) produtoRepository.salvar(cartao);
+        return transactionRunner.execute(() -> {
+            exigirClienteAtivo(clienteId);
+            CartaoCredito cartao = CartaoCredito.contratar(clienteId, validade, Dinheiro.de(limiteTotal));
+            return (CartaoCredito) produtoRepository.inserir(cartao);
+        });
     }
 
     public CartaoCredito realizarCompraCartao(UUID cartaoId, BigDecimal valor) {
-        CartaoCredito cartao = buscarProdutoTipado(cartaoId, CartaoCredito.class);
-        cartao.realizarCompra(Dinheiro.de(valor));
-        return (CartaoCredito) produtoRepository.salvar(cartao);
+        return transactionRunner.execute(() -> {
+            CartaoCredito cartao = buscarProdutoTipado(cartaoId, CartaoCredito.class);
+            cartao.realizarCompra(Dinheiro.de(valor));
+            return (CartaoCredito) produtoRepository.salvar(cartao);
+        });
     }
 
     public CartaoCredito pagarFaturaCartao(UUID cartaoId, long numeroContaPagamento, BigDecimal valor) {
         Dinheiro valorPagamento = Dinheiro.de(valor);
         return transactionRunner.execute(() -> {
-            CartaoCredito cartao = buscarProdutoTipado(cartaoId, CartaoCredito.class);
+            // Ordem global de locks: Conta antes de ProdutoBancario para evitar deadlocks
             Conta conta = contaRepository.buscarPorNumero(numeroContaPagamento)
                     .orElseThrow(() -> new RecursoNaoEncontradoException(
                             "Conta não encontrada: " + numeroContaPagamento
                     ));
+            CartaoCredito cartao = buscarProdutoTipado(cartaoId, CartaoCredito.class);
 
             if (!conta.getClienteId().equals(cartao.getClienteId())) {
                 throw new RegraNegocioException(
@@ -97,9 +102,11 @@ public class GerenciarProdutoUseCase {
     }
 
     public CartaoCredito alterarLimiteCartao(UUID cartaoId, BigDecimal novoLimite) {
-        CartaoCredito cartao = buscarProdutoTipado(cartaoId, CartaoCredito.class);
-        cartao.alterarLimite(Dinheiro.de(novoLimite));
-        return (CartaoCredito) produtoRepository.salvar(cartao);
+        return transactionRunner.execute(() -> {
+            CartaoCredito cartao = buscarProdutoTipado(cartaoId, CartaoCredito.class);
+            cartao.alterarLimite(Dinheiro.de(novoLimite));
+            return (CartaoCredito) produtoRepository.salvar(cartao);
+        });
     }
 
     public Emprestimo contratarEmprestimo(
@@ -108,14 +115,16 @@ public class GerenciarProdutoUseCase {
             BigDecimal taxaJurosMensalPercentual,
             int parcelas
     ) {
-        exigirClienteAtivo(clienteId);
-        Emprestimo emprestimo = Emprestimo.contratar(
-                clienteId,
-                Dinheiro.de(valorPrincipal),
-                TaxaPercentual.dePercentual(taxaJurosMensalPercentual),
-                parcelas
-        );
-        return (Emprestimo) produtoRepository.salvar(emprestimo);
+        return transactionRunner.execute(() -> {
+            exigirClienteAtivo(clienteId);
+            Emprestimo emprestimo = Emprestimo.contratar(
+                    clienteId,
+                    Dinheiro.de(valorPrincipal),
+                    TaxaPercentual.dePercentual(taxaJurosMensalPercentual),
+                    parcelas
+            );
+            return (Emprestimo) produtoRepository.inserir(emprestimo);
+        });
     }
 
     public SimulacaoEmprestimoDto simularEmprestimo(
@@ -140,9 +149,11 @@ public class GerenciarProdutoUseCase {
     }
 
     public Emprestimo pagarParcelaEmprestimo(UUID emprestimoId) {
-        Emprestimo emprestimo = buscarProdutoTipado(emprestimoId, Emprestimo.class);
-        emprestimo.registrarPagamentoParcela();
-        return (Emprestimo) produtoRepository.salvar(emprestimo);
+        return transactionRunner.execute(() -> {
+            Emprestimo emprestimo = buscarProdutoTipado(emprestimoId, Emprestimo.class);
+            emprestimo.registrarPagamentoParcela();
+            return (Emprestimo) produtoRepository.salvar(emprestimo);
+        });
     }
 
     public Investimento contratarInvestimento(
@@ -151,14 +162,16 @@ public class GerenciarProdutoUseCase {
             BigDecimal valorInicial,
             BigDecimal rendimentoMensalPercentual
     ) {
-        exigirClienteAtivo(clienteId);
-        Investimento investimento = Investimento.contratar(
-                clienteId,
-                nomeAtivo,
-                Dinheiro.de(valorInicial),
-                TaxaPercentual.dePercentual(rendimentoMensalPercentual)
-        );
-        return (Investimento) produtoRepository.salvar(investimento);
+        return transactionRunner.execute(() -> {
+            exigirClienteAtivo(clienteId);
+            Investimento investimento = Investimento.contratar(
+                    clienteId,
+                    nomeAtivo,
+                    Dinheiro.de(valorInicial),
+                    TaxaPercentual.dePercentual(rendimentoMensalPercentual)
+            );
+            return (Investimento) produtoRepository.inserir(investimento);
+        });
     }
 
     public Dinheiro projetarInvestimento(UUID investimentoId, int meses) {
@@ -172,20 +185,24 @@ public class GerenciarProdutoUseCase {
             BigDecimal valorMensal,
             BigDecimal cobertura
     ) {
-        exigirClienteAtivo(clienteId);
-        Seguro seguro = Seguro.contratar(
-                clienteId,
-                tipoSeguro,
-                Dinheiro.de(valorMensal),
-                Dinheiro.de(cobertura)
-        );
-        return (Seguro) produtoRepository.salvar(seguro);
+        return transactionRunner.execute(() -> {
+            exigirClienteAtivo(clienteId);
+            Seguro seguro = Seguro.contratar(
+                    clienteId,
+                    tipoSeguro,
+                    Dinheiro.de(valorMensal),
+                    Dinheiro.de(cobertura)
+            );
+            return (Seguro) produtoRepository.inserir(seguro);
+        });
     }
 
     public void cancelarProduto(UUID produtoId) {
-        ProdutoBancario produto = buscarPorId(produtoId);
-        produto.cancelar();
-        produtoRepository.salvar(produto);
+        transactionRunner.executeVoid(() -> {
+            ProdutoBancario produto = buscarPorId(produtoId);
+            produto.cancelar();
+            produtoRepository.salvar(produto);
+        });
     }
 
     public ProdutoBancario buscarPorId(UUID produtoId) {

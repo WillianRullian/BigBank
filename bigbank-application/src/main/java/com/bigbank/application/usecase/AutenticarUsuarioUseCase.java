@@ -62,7 +62,7 @@ public class AutenticarUsuarioUseCase {
         }
         String hash = passwordHasher.hash(senha);
         Gestor gestor = Gestor.criar(matriculaFuncional, nome, loginNormalizado, hash);
-        return gestorRepository.salvar(gestor);
+        return gestorRepository.inserir(gestor);
     }
 
     private UsuarioAutenticado autenticarUsuario(Usuario usuario, String identificadorCanonico, String senha) {

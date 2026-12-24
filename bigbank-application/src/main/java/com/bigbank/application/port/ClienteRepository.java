@@ -12,6 +12,10 @@ public interface ClienteRepository {
 
     Cliente salvar(Cliente cliente);
 
+    default Cliente inserir(Cliente cliente) {
+        return salvar(cliente);
+    }
+
     Optional<Cliente> buscarPorId(UUID id);
 
     Optional<Cliente> buscarPorCpf(Cpf cpf);

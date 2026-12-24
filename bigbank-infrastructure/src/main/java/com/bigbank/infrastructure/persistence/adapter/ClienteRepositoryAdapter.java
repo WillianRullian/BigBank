@@ -6,7 +6,10 @@ import com.bigbank.domain.valueobject.Cpf;
 import com.bigbank.domain.valueobject.Email;
 import com.bigbank.infrastructure.persistence.jpa.entity.ClienteJpaEntity;
 import com.bigbank.infrastructure.persistence.jpa.repository.ClienteSpringDataRepository;
+import jakarta.persistence.EntityManager;
 import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.time.Clock;
 import java.time.Instant;
@@ -18,37 +21,56 @@ import java.util.UUID;
 public class ClienteRepositoryAdapter implements ClienteRepository {
 
     private final ClienteSpringDataRepository jpaRepository;
+    private final EntityManager entityManager;
     private final Clock clock;
 
-    public ClienteRepositoryAdapter(ClienteSpringDataRepository jpaRepository, Clock clock) {
+    public ClienteRepositoryAdapter(
+            ClienteSpringDataRepository jpaRepository,
+            EntityManager entityManager,
+            Clock clock
+    ) {
         this.jpaRepository = jpaRepository;
+        this.entityManager = entityManager;
         this.clock = clock;
     }
 
     @Override
-    public Cliente salvar(Cliente cliente) {
-        Instant criadoEm = jpaRepository.findById(cliente.getId())
-                .map(ClienteJpaEntity::getCriadoEm)
-                .orElseGet(() -> Instant.now(clock));
+    @Transactional
+    public Cliente inserir(Cliente cliente) {
+        ClienteJpaEntity entity = toEntity(cliente, Instant.now(clock));
+        entityManager.persist(entity);
+        return toDomain(entity);
+    }
 
-        ClienteJpaEntity entity = new ClienteJpaEntity(
-                cliente.getId(),
-                cliente.getNome(),
-                cliente.getCpf().valor(),
-                cliente.getDataNascimento(),
-                cliente.getEndereco(),
-                cliente.getTelefone(),
-                cliente.getEmail().valor(),
-                cliente.getSenhaHash(),
-                cliente.isAtivo(),
-                criadoEm
-        );
+    @Override
+    @Transactional
+    public Cliente salvar(Cliente cliente) {
+        Optional<ClienteJpaEntity> existente = jpaRepository.findById(cliente.getId());
+        if (existente.isPresent()) {
+            ClienteJpaEntity entity = existente.get();
+            entity.atualizarDados(
+                    cliente.getNome(),
+                    cliente.getCpf().valor(),
+                    cliente.getDataNascimento(),
+                    cliente.getEndereco(),
+                    cliente.getTelefone(),
+                    cliente.getEmail().valor(),
+                    cliente.getSenhaHash(),
+                    cliente.isAtivo()
+            );
+            return toDomain(jpaRepository.save(entity));
+        }
+
+        ClienteJpaEntity entity = toEntity(cliente, Instant.now(clock));
         return toDomain(jpaRepository.save(entity));
     }
 
     @Override
     public Optional<Cliente> buscarPorId(UUID id) {
-        return jpaRepository.findById(id).map(ClienteRepositoryAdapter::toDomain);
+        Optional<ClienteJpaEntity> encontrado = deveAplicarLockEscrita()
+                ? jpaRepository.findByIdForUpdate(id)
+                : jpaRepository.findById(id);
+        return encontrado.map(ClienteRepositoryAdapter::toDomain);
     }
 
     @Override
@@ -75,6 +97,26 @@ public class ClienteRepositoryAdapter implements ClienteRepository {
     @Override
     public boolean existePorEmail(Email email) {
         return jpaRepository.existsByEmail(email.valor());
+    }
+
+    private static boolean deveAplicarLockEscrita() {
+        return TransactionSynchronizationManager.isActualTransactionActive()
+                && !TransactionSynchronizationManager.isCurrentTransactionReadOnly();
+    }
+
+    private static ClienteJpaEntity toEntity(Cliente cliente, Instant criadoEm) {
+        return new ClienteJpaEntity(
+                cliente.getId(),
+                cliente.getNome(),
+                cliente.getCpf().valor(),
+                cliente.getDataNascimento(),
+                cliente.getEndereco(),
+                cliente.getTelefone(),
+                cliente.getEmail().valor(),
+                cliente.getSenhaHash(),
+                cliente.isAtivo(),
+                criadoEm
+        );
     }
 
     private static Cliente toDomain(ClienteJpaEntity entity) {

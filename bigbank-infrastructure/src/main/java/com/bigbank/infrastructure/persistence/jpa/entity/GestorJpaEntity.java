@@ -54,6 +54,20 @@ public class GestorJpaEntity {
         this.criadoEm = criadoEm;
     }
 
+    public void atualizarDados(
+            String matriculaFuncional,
+            String nome,
+            String login,
+            String senhaHash,
+            boolean ativo
+    ) {
+        this.matriculaFuncional = matriculaFuncional;
+        this.nome = nome;
+        this.login = login;
+        this.senhaHash = senhaHash;
+        this.ativo = ativo;
+    }
+
     public UUID getId() {
         return id;
     }
