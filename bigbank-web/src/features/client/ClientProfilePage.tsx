@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Lock, RotateCcw, Save } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { atualizarCliente, getCliente } from '@/api/endpoints';
 import { ApiError } from '@/api/problemDetail';
@@ -106,30 +106,55 @@ export function ClientProfilePage() {
     telefone: '',
     endereco: '',
   });
-  const [hasInitialized, setHasInitialized] = useState(false);
+  const activeUserId = usuario?.id ?? null;
+  const activeUserIdRef = useRef<string | null>(activeUserId);
+  activeUserIdRef.current = activeUserId;
+  const initializedClienteIdRef = useRef<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [bannerError, setBannerError] = useState<{ title: string; detail: string } | null>(null);
 
   useEffect(() => {
-    if (cliente && !hasInitialized) {
-      setFormValues(toFormValues(cliente));
-      setHasInitialized(true);
+    if (
+      initializedClienteIdRef.current !== null &&
+      initializedClienteIdRef.current !== activeUserId
+    ) {
+      initializedClienteIdRef.current = null;
+      setFormValues({ nome: '', email: '', telefone: '', endereco: '' });
+      setFieldErrors({});
+      setBannerError(null);
     }
-  }, [cliente, hasInitialized]);
+
+    if (cliente && activeUserId && initializedClienteIdRef.current !== activeUserId) {
+      setFormValues(toFormValues(cliente));
+      setFieldErrors({});
+      setBannerError(null);
+      initializedClienteIdRef.current = activeUserId;
+    }
+  }, [cliente, activeUserId]);
 
   const isDirty = Boolean(
     cliente &&
-      (formValues.nome !== cliente.nome ||
-        formValues.email !== cliente.email ||
-        formValues.telefone !== cliente.telefone ||
-        formValues.endereco !== cliente.endereco),
+      (formValues.nome.trim() !== cliente.nome.trim() ||
+        formValues.email.trim() !== cliente.email.trim() ||
+        formValues.telefone.trim() !== cliente.telefone.trim() ||
+        formValues.endereco.trim() !== cliente.endereco.trim()),
   );
 
   const mutation = useMutation({
-    mutationFn: (payload: AtualizarClienteRequest) => atualizarCliente(usuario!.id, payload),
-    onSuccess: async (updated) => {
-      queryClient.setQueryData(['cliente', usuario!.id], updated);
-      void queryClient.invalidateQueries({ queryKey: ['dashboard', 'cliente', usuario!.id] });
+    mutationFn: ({
+      clienteId,
+      payload,
+    }: {
+      clienteId: string;
+      payload: AtualizarClienteRequest;
+    }) => atualizarCliente(clienteId, payload),
+    onSuccess: async (updated, variables) => {
+      const submitUserId = variables.clienteId;
+      queryClient.setQueryData(['cliente', submitUserId], updated);
+      void queryClient.invalidateQueries({ queryKey: ['dashboard', 'cliente', submitUserId] });
+      if (activeUserIdRef.current !== submitUserId) {
+        return;
+      }
       setFormValues(toFormValues(updated));
       setFieldErrors({});
       setBannerError(null);
@@ -138,12 +163,18 @@ export function ClientProfilePage() {
       } catch {
         // Non-fatal: the profile update succeeded; sidebar will resync on next hydration.
       }
+      if (activeUserIdRef.current !== submitUserId) {
+        return;
+      }
       notify({
         tone: 'success',
         title: 'Perfil atualizado com sucesso',
       });
     },
-    onError: (error: unknown) => {
+    onError: (error: unknown, variables) => {
+      if (activeUserIdRef.current !== variables.clienteId) {
+        return;
+      }
       if (error instanceof ApiError) {
         if (error.campos) {
           const mapped: FieldErrors = {};
@@ -198,16 +229,20 @@ export function ClientProfilePage() {
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (!cliente || !isDirty || mutation.isPending) {
+    const submitUserId = usuario?.id;
+    if (!cliente || !submitUserId || !isDirty || mutation.isPending) {
       return;
     }
     setFieldErrors({});
     setBannerError(null);
     mutation.mutate({
-      nome: formValues.nome.trim(),
-      email: formValues.email.trim(),
-      telefone: formValues.telefone.trim(),
-      endereco: formValues.endereco.trim(),
+      clienteId: submitUserId,
+      payload: {
+        nome: formValues.nome.trim(),
+        email: formValues.email.trim(),
+        telefone: formValues.telefone.trim(),
+        endereco: formValues.endereco.trim(),
+      },
     });
   };
 

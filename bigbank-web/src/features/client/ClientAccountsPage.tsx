@@ -102,8 +102,8 @@ function parseDestinationAccount(raw: string): number | null {
   if (!trimmed) {
     return null;
   }
-  // Allow only digits and optional hyphen separator (e.g. 10002-0).
-  if (!/^[\d-]+$/.test(trimmed)) {
+  // Allow only digits with an optional single check-digit hyphen (e.g. 10002-0).
+  if (!/^\d+(-\d)?$/.test(trimmed)) {
     return null;
   }
   const digits = trimmed.replace(/-/g, '');
@@ -145,7 +145,7 @@ function resolveDefaultAccountNumber(
 }
 
 function isAbortError(error: unknown): boolean {
-  return error instanceof DOMException && error.name === 'AbortError';
+  return (error instanceof DOMException || error instanceof Error) && error.name === 'AbortError';
 }
 
 function ClientAccountsSkeleton() {
@@ -172,7 +172,7 @@ function ClientAccountsSkeleton() {
         {Array.from({ length: 2 }).map((_, index) => (
           <div
             key={index}
-            className="space-y-5 rounded-xl border border-[var(--bb-border)] bg-[var(--bb-surface)] p-6 shadow-[var(--bb-shadow-card)]"
+            className="space-y-5 rounded-[var(--bb-radius-md)] border border-[var(--bb-border)] bg-[var(--bb-surface)] p-6 shadow-[var(--bb-shadow-card)]"
           >
             <div className="flex items-start justify-between gap-3">
               <div className="flex items-center gap-3">
@@ -228,7 +228,7 @@ function AccountCard({ conta, onOpenOperation }: AccountCardProps) {
   const formattedNumber = formatAccountNumber(conta.numeroConta);
 
   return (
-    <article className="flex flex-col gap-5 rounded-xl border border-[var(--bb-border)] bg-[var(--bb-surface)] p-6 shadow-[var(--bb-shadow-card)]">
+    <article className="flex flex-col gap-5 rounded-[var(--bb-radius-md)] border border-[var(--bb-border)] bg-[var(--bb-surface)] p-6 shadow-[var(--bb-shadow-card)]">
       <div className="flex items-start justify-between gap-3">
         <div className="flex min-w-0 items-center gap-3">
           <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[var(--bb-radius-md)] bg-[var(--bb-elevated)] text-[var(--bb-accent)]">
@@ -481,7 +481,11 @@ function DepositDrawer({
   return (
     <Drawer
       open={open}
-      onClose={onClose}
+      onClose={() => {
+        if (!mutation.isPending) {
+          onClose();
+        }
+      }}
       title="Depositar"
       subtitle="Credite um valor diretamente em uma de suas contas ativas."
       footer={
@@ -612,7 +616,11 @@ function WithdrawDrawer({
   return (
     <Drawer
       open={open}
-      onClose={onClose}
+      onClose={() => {
+        if (!mutation.isPending) {
+          onClose();
+        }
+      }}
       title="Sacar"
       subtitle="Retire valores respeitando o saldo disponível para saque."
       footer={
@@ -797,7 +805,7 @@ function TransferDrawer({
         setLookupStatus('verified');
         setLookupError(null);
       } catch (error) {
-        if (isAbortError(error) || seq !== lookupSeqRef.current) {
+        if (controller.signal.aborted || isAbortError(error) || seq !== lookupSeqRef.current) {
           return;
         }
         setTitular(null);
@@ -825,12 +833,12 @@ function TransferDrawer({
     }
 
     cancelLookup();
+    setTitular(null);
+    setLookupStatus('idle');
+    setLookupError(null);
 
     const trimmed = contaDestinoRaw.trim();
     if (!trimmed) {
-      setTitular(null);
-      setLookupStatus('idle');
-      setLookupError(null);
       return;
     }
 
@@ -880,9 +888,9 @@ function TransferDrawer({
       valor: number;
       descricao: string;
     }) => transferir(payload),
-    onSuccess: async (response: TransferenciaResponse, variables) => {
-      await onSuccess();
-      const destinatarioNome = titular?.nomeTitular ?? `Conta ${formatAccountNumber(variables.contaDestino)}`;
+    onSuccess: (response: TransferenciaResponse, variables) => {
+      const destinatarioNome =
+        titular?.nomeTitular ?? `Conta ${formatAccountNumber(variables.contaDestino)}`;
       const destinatarioCpf = titular?.cpfMascarado ?? '';
       setReceipt({
         transferenciaId: response.transferenciaId,
@@ -898,6 +906,7 @@ function TransferDrawer({
         title: 'Transferência realizada',
         description: `${formatBRL(response.valor)} enviado para ${destinatarioNome}.`,
       });
+      void onSuccess();
     },
     onError: (error) => {
       const parsed = getErrorCopy(error, 'Falha ao realizar transferência');
@@ -961,8 +970,38 @@ function TransferDrawer({
     if (!receipt) {
       return;
     }
+
+    let copied = false;
     try {
-      await navigator.clipboard.writeText(receipt.transferenciaId);
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(receipt.transferenciaId);
+        copied = true;
+      }
+    } catch {
+      copied = false;
+    }
+
+    if (!copied) {
+      const textarea = document.createElement('textarea');
+      try {
+        textarea.value = receipt.transferenciaId;
+        textarea.setAttribute('readonly', '');
+        textarea.style.position = 'fixed';
+        textarea.style.top = '-9999px';
+        textarea.style.left = '-9999px';
+        textarea.style.opacity = '0';
+        document.body.appendChild(textarea);
+        textarea.focus();
+        textarea.select();
+        copied = document.execCommand('copy');
+      } catch {
+        copied = false;
+      } finally {
+        textarea.remove();
+      }
+    }
+
+    if (copied) {
       setCopiedId(true);
       if (copyResetRef.current !== null) {
         clearTimeout(copyResetRef.current);
@@ -971,13 +1010,14 @@ function TransferDrawer({
         setCopiedId(false);
         copyResetRef.current = null;
       }, 2500);
-    } catch {
-      notify({
-        tone: 'error',
-        title: 'Não foi possível copiar o ID',
-        description: 'Selecione e copie o código manualmente.',
-      });
+      return;
     }
+
+    notify({
+      tone: 'error',
+      title: 'Não foi possível copiar o ID',
+      description: 'Selecione e copie o código manualmente.',
+    });
   };
 
   const isReceiptView = receipt !== null;
@@ -985,7 +1025,11 @@ function TransferDrawer({
   return (
     <Drawer
       open={open}
-      onClose={onClose}
+      onClose={() => {
+        if (!mutation.isPending) {
+          onClose();
+        }
+      }}
       title={isReceiptView ? 'Comprovante de Transferência' : 'Transferência Atômica'}
       subtitle={
         isReceiptView
@@ -1298,8 +1342,11 @@ export function ClientAccountsPage() {
 
   const handleCloseDrawer = useCallback(() => {
     setActiveDrawer(null);
-    if (searchParams.toString().length > 0) {
-      setSearchParams({}, { replace: true });
+    if (searchParams.has('acao') || searchParams.has('conta')) {
+      const nextParams = new URLSearchParams(searchParams);
+      nextParams.delete('acao');
+      nextParams.delete('conta');
+      setSearchParams(nextParams, { replace: true });
     }
   }, [searchParams, setSearchParams]);
 

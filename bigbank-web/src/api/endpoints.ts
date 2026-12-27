@@ -91,6 +91,14 @@ function encodeNumeroConta(numeroConta: number): string {
   return encodeURIComponent(String(numeroConta));
 }
 
+function encodeClienteId(clienteId: string): string {
+  const trimmed = clienteId.trim();
+  if (trimmed.length === 0) {
+    throw new Error('Identificador do cliente inválido.');
+  }
+  return encodeURIComponent(trimmed);
+}
+
 function buildExtratoQuery(params: ExtratoQueryParams = {}): string {
   const search = new URLSearchParams();
   if (params.inicio) {
@@ -103,9 +111,15 @@ function buildExtratoQuery(params: ExtratoQueryParams = {}): string {
     search.set('tipo', params.tipo);
   }
   if (params.page !== undefined) {
+    if (!Number.isSafeInteger(params.page) || params.page < 0) {
+      throw new Error('Número da página inválido.');
+    }
     search.set('page', String(params.page));
   }
   if (params.size !== undefined) {
+    if (!Number.isSafeInteger(params.size) || params.size < 1 || params.size > 100) {
+      throw new Error('Tamanho da página inválido.');
+    }
     search.set('size', String(params.size));
   }
   const query = search.toString();
@@ -127,7 +141,7 @@ export function listContasByCliente(
   options: { signal?: AbortSignal } = {},
 ): Promise<ContaResponse[]> {
   return apiRequest<ContaResponse[]>(
-    `/api/v1/contas/cliente/${encodeURIComponent(clienteId)}`,
+    `/api/v1/contas/cliente/${encodeClienteId(clienteId)}`,
     { signal: options.signal },
   );
 }
@@ -181,7 +195,7 @@ export function getCliente(
   options: { signal?: AbortSignal } = {},
 ): Promise<ClienteResponse> {
   return apiRequest<ClienteResponse>(
-    `/api/v1/clientes/${encodeURIComponent(clienteId)}`,
+    `/api/v1/clientes/${encodeClienteId(clienteId)}`,
     { signal: options.signal },
   );
 }
@@ -191,7 +205,7 @@ export function atualizarCliente(
   payload: AtualizarClienteRequest,
 ): Promise<ClienteResponse> {
   return apiRequest<ClienteResponse>(
-    `/api/v1/clientes/${encodeURIComponent(clienteId)}`,
+    `/api/v1/clientes/${encodeClienteId(clienteId)}`,
     {
       method: 'PUT',
       body: payload,

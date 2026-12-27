@@ -85,12 +85,18 @@ export function parseBrlInput(raw: string): number | null {
     normalized = cleaned;
   }
 
+  const MAX_SAFE_BRL = Number.MAX_SAFE_INTEGER / 100;
   const parsed = Number(normalized);
-  if (!Number.isFinite(parsed) || parsed < 0) {
+  if (!Number.isFinite(parsed) || parsed < 0 || parsed > MAX_SAFE_BRL) {
     return null;
   }
 
-  return Math.round(parsed * 100) / 100;
+  const cents = Math.round(parsed * 100);
+  if (!Number.isSafeInteger(cents)) {
+    return null;
+  }
+
+  return cents / 100;
 }
 
 export function MoneyInput({

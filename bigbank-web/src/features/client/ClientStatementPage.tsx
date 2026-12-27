@@ -28,7 +28,7 @@ const PAGE_SIZE = 10;
 
 interface TipoTransacaoMeta {
   label: string;
-  isCredit: boolean;
+  isCredit: boolean | null;
   tone: StatusTone;
 }
 
@@ -55,13 +55,14 @@ const TIPO_TRANSACAO_META: Record<TipoTransacao, TipoTransacaoMeta> = {
 };
 
 function getTipoMeta(tipo: TipoTransacao | string): TipoTransacaoMeta {
-  return (
-    TIPO_TRANSACAO_META[tipo as TipoTransacao] ?? {
-      label: String(tipo),
-      isCredit: false,
-      tone: 'neutral',
-    }
-  );
+  if (Object.prototype.hasOwnProperty.call(TIPO_TRANSACAO_META, tipo)) {
+    return TIPO_TRANSACAO_META[tipo as TipoTransacao];
+  }
+  return {
+    label: String(tipo),
+    isCredit: null,
+    tone: 'neutral',
+  };
 }
 
 function getAccountTypeLabel(tipo: TipoConta): string {
@@ -125,7 +126,10 @@ function getErrorCopy(error: unknown, fallbackTitle: string): { title: string; d
   };
 }
 
-function formatTransactionAmount(valor: number, isCredit: boolean): string {
+function formatTransactionAmount(valor: number, isCredit: boolean | null): string {
+  if (isCredit === null) {
+    return formatBRL(Math.abs(valor));
+  }
   const sign = isCredit ? '+' : '-';
   return `${sign} ${formatBRL(Math.abs(valor))}`;
 }
@@ -167,7 +171,12 @@ function StatementRowsSkeleton() {
 function DesktopLedgerRow({ transacao }: { transacao: TransacaoResponse }) {
   const meta = getTipoMeta(transacao.tipo);
   const refPill = getRefPill(transacao.referenciaTransferenciaId);
-  const amountColor = meta.isCredit ? 'text-[var(--bb-success)]' : 'text-[var(--bb-danger)]';
+  const amountColor =
+    meta.isCredit === null
+      ? 'text-[var(--bb-fg-primary)]'
+      : meta.isCredit
+        ? 'text-[var(--bb-success)]'
+        : 'text-[var(--bb-danger)]';
 
   return (
     <tr className="border-b border-[var(--bb-border)] last:border-b-0 hover:bg-[var(--bb-elevated)]/50 transition-colors duration-[var(--bb-duration-fast)] ease-[var(--bb-ease)]">
@@ -216,7 +225,12 @@ function DesktopLedgerRow({ transacao }: { transacao: TransacaoResponse }) {
 function MobileLedgerItem({ transacao }: { transacao: TransacaoResponse }) {
   const meta = getTipoMeta(transacao.tipo);
   const refPill = getRefPill(transacao.referenciaTransferenciaId);
-  const amountColor = meta.isCredit ? 'text-[var(--bb-success)]' : 'text-[var(--bb-danger)]';
+  const amountColor =
+    meta.isCredit === null
+      ? 'text-[var(--bb-fg-primary)]'
+      : meta.isCredit
+        ? 'text-[var(--bb-success)]'
+        : 'text-[var(--bb-danger)]';
 
   return (
     <li className="space-y-2 px-4 py-4">
@@ -303,12 +317,16 @@ export function ClientStatementPage() {
   const inicioIso = useMemo(() => (inicio ? toStartOfDayIso(inicio) : undefined), [inicio]);
   const fimIso = useMemo(() => (fim ? toEndOfDayIso(fim) : undefined), [fim]);
 
+  const hasInvalidDateFormat = Boolean((inicio && !inicioIso) || (fim && !fimIso));
+
   const isDateRangeInvalid = useMemo(() => {
     if (!inicioIso || !fimIso) {
       return false;
     }
     return Date.parse(inicioIso) > Date.parse(fimIso);
   }, [inicioIso, fimIso]);
+
+  const hasDateValidationError = hasInvalidDateFormat || isDateRangeInvalid;
 
   const hasActiveFilters = Boolean(inicio || fim || tipo);
 
@@ -335,7 +353,7 @@ export function ClientStatementPage() {
         { signal },
       ),
     placeholderData: keepPreviousData,
-    enabled: Boolean(usuario?.id) && selectedConta !== null && !isDateRangeInvalid,
+    enabled: Boolean(usuario?.id) && selectedConta !== null && !hasDateValidationError,
   });
 
   const handleAccountChange = (nextRaw: string) => {
@@ -500,8 +518,10 @@ export function ClientStatementPage() {
           onClick={() => {
             void extratoQuery.refetch();
           }}
-          loading={extratoQuery.isFetching && !extratoQuery.isPlaceholderData && !isDateRangeInvalid}
-          disabled={isDateRangeInvalid}
+          loading={
+            extratoQuery.isFetching && !extratoQuery.isPlaceholderData && !hasDateValidationError
+          }
+          disabled={hasDateValidationError}
           leftIcon={<RefreshCw className="h-4 w-4" aria-hidden="true" />}
         >
           Atualizar
@@ -570,6 +590,7 @@ export function ClientStatementPage() {
               <Button
                 variant="ghost"
                 size="sm"
+                className="min-h-[44px]"
                 onClick={handleClearFilters}
                 leftIcon={<FilterX className="h-3.5 w-3.5" aria-hidden="true" />}
               >
@@ -625,15 +646,19 @@ export function ClientStatementPage() {
       </section>
 
       {/* Date Range Validation Error */}
-      {isDateRangeInvalid && (
+      {hasInvalidDateFormat ? (
+        <AlertBanner variant="warning" title="Data inválida">
+          Informe datas válidas no formato AAAA-MM-DD para consultar o extrato.
+        </AlertBanner>
+      ) : isDateRangeInvalid ? (
         <AlertBanner variant="warning" title="Período inválido">
           A data inicial não pode ser posterior à data final. Ajuste as datas para consultar o
           extrato.
         </AlertBanner>
-      )}
+      ) : null}
 
       {/* Background Refetch Error (with cached rows visible) */}
-      {!isDateRangeInvalid && statementError && extratoData && (
+      {!hasDateValidationError && statementError && extratoData && (
         <AlertBanner
           variant="warning"
           title={statementError.title}
@@ -647,7 +672,7 @@ export function ClientStatementPage() {
       )}
 
       {/* Statement Ledger Surface */}
-      {!isDateRangeInvalid && (
+      {!hasDateValidationError && (
         <>
           {extratoQuery.isPending ? (
             <section className="overflow-hidden rounded-[var(--bb-radius-md)] border border-[var(--bb-border)] bg-[var(--bb-surface)] shadow-[var(--bb-shadow-card)]">

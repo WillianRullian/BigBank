@@ -153,6 +153,10 @@ describe('parseBrlInput', () => {
     expect(parseBrlInput('1.5,00')).toBeNull();
     expect(parseBrlInput('Infinity')).toBeNull();
     expect(parseBrlInput('NaN')).toBeNull();
+    expect(parseBrlInput('9'.repeat(307))).toBeNull();
+    expect(parseBrlInput('90071992547409.92')).toBeNull();
+    expect(parseBrlInput('90071992547409,92')).toBeNull();
+    expect(parseBrlInput('90071992547409,91')).toBe(90071992547409.91);
   });
 });
 

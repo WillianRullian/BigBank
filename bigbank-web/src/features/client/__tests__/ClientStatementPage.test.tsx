@@ -390,5 +390,12 @@ describe('ClientStatementPage', () => {
 
     const badges = await screen.findAllByText('ESTORNO_ESPECIAL');
     expect(badges.length).toBeGreaterThan(0);
+
+    const amountCells = screen.getAllByText((content) => content.replace(/\u00a0/g, ' ').trim() === 'R$ 42,50');
+    expect(amountCells.length).toBeGreaterThan(0);
+    for (const el of amountCells) {
+      expect(el.textContent).not.toMatch(/^[+-]/);
+      expect(el.className).toContain('text-[var(--bb-fg-primary)]');
+    }
   });
 });
