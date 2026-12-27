@@ -7,6 +7,7 @@ import {
   CreditCard,
   Eye,
   EyeOff,
+  FileText,
   Landmark,
   PiggyBank,
   RefreshCw,
@@ -816,6 +817,64 @@ export function ClientDashboardPage() {
           </p>
         </div>
       </section>
+
+      {/* Quick Actions Strip */}
+      <nav aria-label="Ações rápidas" className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <Link
+          to="/app/contas?acao=deposito"
+          className={[
+            'inline-flex min-h-[44px] items-center justify-center gap-2 rounded-[var(--bb-radius-md)]',
+            'bg-[var(--bb-accent)] px-4 py-2.5 text-sm font-medium text-[var(--bb-accent-fg)]',
+            'transition-colors duration-[var(--bb-duration-fast)] ease-[var(--bb-ease)]',
+            'hover:bg-[var(--bb-accent-hover)] whitespace-nowrap',
+          ].join(' ')}
+        >
+          <ArrowDownLeft className="h-4 w-4 shrink-0" aria-hidden="true" />
+          <span>Depositar</span>
+        </Link>
+
+        <Link
+          to="/app/contas?acao=saque"
+          className={[
+            'inline-flex min-h-[44px] items-center justify-center gap-2 rounded-[var(--bb-radius-md)]',
+            'border border-[var(--bb-border-strong)] bg-[var(--bb-surface)] px-4 py-2.5',
+            'text-sm font-medium text-[var(--bb-fg-primary)]',
+            'transition-colors duration-[var(--bb-duration-fast)] ease-[var(--bb-ease)]',
+            'hover:bg-[var(--bb-elevated)] whitespace-nowrap',
+          ].join(' ')}
+        >
+          <ArrowUpRight className="h-4 w-4 shrink-0" aria-hidden="true" />
+          <span>Sacar</span>
+        </Link>
+
+        <Link
+          to="/app/contas?acao=transferencia"
+          className={[
+            'inline-flex min-h-[44px] items-center justify-center gap-2 rounded-[var(--bb-radius-md)]',
+            'border border-[var(--bb-border-strong)] bg-[var(--bb-surface)] px-4 py-2.5',
+            'text-sm font-medium text-[var(--bb-fg-primary)]',
+            'transition-colors duration-[var(--bb-duration-fast)] ease-[var(--bb-ease)]',
+            'hover:bg-[var(--bb-elevated)] whitespace-nowrap',
+          ].join(' ')}
+        >
+          <ArrowLeftRight className="h-4 w-4 shrink-0" aria-hidden="true" />
+          <span>Transferir</span>
+        </Link>
+
+        <Link
+          to="/app/extrato"
+          className={[
+            'inline-flex min-h-[44px] items-center justify-center gap-2 rounded-[var(--bb-radius-md)]',
+            'border border-[var(--bb-border-strong)] bg-[var(--bb-surface)] px-4 py-2.5',
+            'text-sm font-medium text-[var(--bb-fg-primary)]',
+            'transition-colors duration-[var(--bb-duration-fast)] ease-[var(--bb-ease)]',
+            'hover:bg-[var(--bb-elevated)] whitespace-nowrap',
+          ].join(' ')}
+        >
+          <FileText className="h-4 w-4 shrink-0" aria-hidden="true" />
+          <span>Ver extrato</span>
+        </Link>
+      </nav>
 
       {/* KPI Strip */}
       <section aria-label="Indicadores principais" className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">

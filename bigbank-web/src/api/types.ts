@@ -182,3 +182,36 @@ export interface ProblemDetail {
   instance?: string;
   campos?: Record<string, string>;
 }
+
+export interface ValorOperacaoRequest {
+  valor: number;
+}
+
+export interface TransferenciaRequest {
+  contaOrigem: number;
+  contaDestino: number;
+  valor: number;
+  descricao: string;
+}
+
+export interface TransferenciaResponse {
+  transferenciaId: string;
+  contaOrigem: number;
+  contaDestino: number;
+  valor: number | string;
+}
+
+export interface AtualizarClienteRequest {
+  nome: string;
+  endereco: string;
+  telefone: string;
+  email: string;
+}
+
+export interface ExtratoQueryParams {
+  inicio?: string;
+  fim?: string;
+  tipo?: TipoTransacao;
+  page?: number;
+  size?: number;
+}

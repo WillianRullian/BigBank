@@ -1,8 +1,11 @@
 import { apiRequest } from './client';
 import type {
+  AtualizarClienteRequest,
   ClienteResponse,
+  ContaResponse,
   DashboardClienteResponse,
   DashboardGestorResponse,
+  ExtratoQueryParams,
   GestorResponse,
   LoginRequest,
   LoginResponse,
@@ -10,7 +13,11 @@ import type {
   SimulacaoEmprestimoDto,
   SimularEmprestimoRequest,
   TitularResumoResponse,
+  TransacaoResponse,
+  TransferenciaRequest,
+  TransferenciaResponse,
   UsuarioAutenticado,
+  ValorOperacaoRequest,
 } from './types';
 
 export interface PaginationParams {
@@ -77,16 +84,118 @@ export function simulateLoan(
   });
 }
 
+function encodeNumeroConta(numeroConta: number): string {
+  if (!Number.isSafeInteger(numeroConta) || numeroConta <= 0) {
+    throw new Error('Número da conta inválido.');
+  }
+  return encodeURIComponent(String(numeroConta));
+}
+
+function buildExtratoQuery(params: ExtratoQueryParams = {}): string {
+  const search = new URLSearchParams();
+  if (params.inicio) {
+    search.set('inicio', params.inicio);
+  }
+  if (params.fim) {
+    search.set('fim', params.fim);
+  }
+  if (params.tipo) {
+    search.set('tipo', params.tipo);
+  }
+  if (params.page !== undefined) {
+    search.set('page', String(params.page));
+  }
+  if (params.size !== undefined) {
+    search.set('size', String(params.size));
+  }
+  const query = search.toString();
+  return query ? `?${query}` : '';
+}
+
 export function getTitularResumo(
   numeroConta: number,
   options: { signal?: AbortSignal } = {},
 ): Promise<TitularResumoResponse> {
-  if (!Number.isSafeInteger(numeroConta) || numeroConta <= 0) {
-    throw new Error('Número da conta inválido.');
-  }
   return apiRequest<TitularResumoResponse>(
-    `/api/v1/contas/${encodeURIComponent(String(numeroConta))}/titular-resumo`,
+    `/api/v1/contas/${encodeNumeroConta(numeroConta)}/titular-resumo`,
     { signal: options.signal },
+  );
+}
+
+export function listContasByCliente(
+  clienteId: string,
+  options: { signal?: AbortSignal } = {},
+): Promise<ContaResponse[]> {
+  return apiRequest<ContaResponse[]>(
+    `/api/v1/contas/cliente/${encodeURIComponent(clienteId)}`,
+    { signal: options.signal },
+  );
+}
+
+export function depositar(
+  numeroConta: number,
+  payload: ValorOperacaoRequest,
+): Promise<ContaResponse> {
+  return apiRequest<ContaResponse>(
+    `/api/v1/contas/${encodeNumeroConta(numeroConta)}/depositos`,
+    {
+      method: 'POST',
+      body: payload,
+    },
+  );
+}
+
+export function sacar(
+  numeroConta: number,
+  payload: ValorOperacaoRequest,
+): Promise<ContaResponse> {
+  return apiRequest<ContaResponse>(
+    `/api/v1/contas/${encodeNumeroConta(numeroConta)}/saques`,
+    {
+      method: 'POST',
+      body: payload,
+    },
+  );
+}
+
+export function transferir(payload: TransferenciaRequest): Promise<TransferenciaResponse> {
+  return apiRequest<TransferenciaResponse>('/api/v1/contas/transferencias', {
+    method: 'POST',
+    body: payload,
+  });
+}
+
+export function getExtrato(
+  numeroConta: number,
+  params: ExtratoQueryParams = {},
+  options: { signal?: AbortSignal } = {},
+): Promise<PaginaResponse<TransacaoResponse>> {
+  return apiRequest<PaginaResponse<TransacaoResponse>>(
+    `/api/v1/contas/${encodeNumeroConta(numeroConta)}/extrato${buildExtratoQuery(params)}`,
+    { signal: options.signal },
+  );
+}
+
+export function getCliente(
+  clienteId: string,
+  options: { signal?: AbortSignal } = {},
+): Promise<ClienteResponse> {
+  return apiRequest<ClienteResponse>(
+    `/api/v1/clientes/${encodeURIComponent(clienteId)}`,
+    { signal: options.signal },
+  );
+}
+
+export function atualizarCliente(
+  clienteId: string,
+  payload: AtualizarClienteRequest,
+): Promise<ClienteResponse> {
+  return apiRequest<ClienteResponse>(
+    `/api/v1/clientes/${encodeURIComponent(clienteId)}`,
+    {
+      method: 'PUT',
+      body: payload,
+    },
   );
 }
 

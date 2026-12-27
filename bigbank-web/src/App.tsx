@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { AppShell } from '@/components/layout/AppShell';
+import { ToastProvider } from '@/components/ui';
 import { AuthProvider, getHomePathForRole, useAuth } from '@/features/auth/AuthContext';
 import { LoginPage } from '@/features/auth/LoginPage';
 import {
@@ -8,6 +9,7 @@ import {
   AuthLoadingScreen,
   RequireAuth,
 } from '@/features/auth/RequireAuth';
+import { ClientAccountsPage } from '@/features/client/ClientAccountsPage';
 import { ClientDashboardPage } from '@/features/client/ClientDashboardPage';
 import { GestorDashboardPage } from '@/features/gestor/GestorDashboardPage';
 import { SimulatorPage } from '@/features/simulator/SimulatorPage';
@@ -52,25 +54,28 @@ export function App() {
     <QueryClientProvider client={queryClient}>
       <BrowserRouter>
         <AuthProvider>
-          <Routes>
-            <Route path="/" element={<RootRedirect />} />
-            <Route path="/login" element={<LoginPage />} />
-            <Route path="/simulador" element={<SimulatorPage />} />
+          <ToastProvider>
+            <Routes>
+              <Route path="/" element={<RootRedirect />} />
+              <Route path="/login" element={<LoginPage />} />
+              <Route path="/simulador" element={<SimulatorPage />} />
 
-            <Route element={<RequireAuth allowedRoles={['CLIENTE']} />}>
-              <Route element={<AppShell />}>
-                <Route path="/app" element={<ClientDashboardPage />} />
+              <Route element={<RequireAuth allowedRoles={['CLIENTE']} />}>
+                <Route element={<AppShell />}>
+                  <Route path="/app" element={<ClientDashboardPage />} />
+                  <Route path="/app/contas" element={<ClientAccountsPage />} />
+                </Route>
               </Route>
-            </Route>
 
-            <Route element={<RequireAuth allowedRoles={['GESTOR']} />}>
-              <Route element={<AppShell />}>
-                <Route path="/backoffice" element={<GestorDashboardPage />} />
+              <Route element={<RequireAuth allowedRoles={['GESTOR']} />}>
+                <Route element={<AppShell />}>
+                  <Route path="/backoffice" element={<GestorDashboardPage />} />
+                </Route>
               </Route>
-            </Route>
 
-            <Route path="*" element={<Navigate to="/" replace />} />
-          </Routes>
+              <Route path="*" element={<Navigate to="/" replace />} />
+            </Routes>
+          </ToastProvider>
         </AuthProvider>
       </BrowserRouter>
     </QueryClientProvider>
