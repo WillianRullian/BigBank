@@ -18,11 +18,61 @@ Refatoração em **Java 24** do sistema bancário acadêmico [BigBankAP2](https:
 
 ## Arquitetura
 
+### Visão Geral Full-Stack e Arquitetura Hexagonal
+
+```mermaid
+flowchart LR
+    Web["bigbank-web (React 19 · Vite · Tailwind v4 · TanStack Query)"]
+
+    subgraph Backend["Backend Java 24 / Spring Boot 4.1.3"]
+        Api["bigbank-api (REST · JWT RBAC · RFC 9457 · OpenAPI)"]
+        App["bigbank-application (Use Cases · Ports · AtorAutenticado · Paginacao)"]
+        Domain["bigbank-domain (Regras Puras · Dinheiro HALF_EVEN · Cpf mod-11 · Ledger)"]
+        Infra["bigbank-infrastructure (JPA/Hibernate 7 · Locks FOR UPDATE · Flyway · BCrypt)"]
+    end
+
+    Db[("Banco SQL (H2 dev / PostgreSQL prod)")]
+
+    Web -->|"HTTPS / JSON + Bearer JWT"| Api
+    Api --> App
+    App --> Domain
+    Infra -->|"Implementa Ports"| App
+    Infra --> Domain
+    Infra -->|"JDBC Batching + Flyway V1/V2"| Db
+```
+
+### Fluxo de Transferência Atômica com Lock Ordenado
+
+```mermaid
+sequenceDiagram
+    actor C as Cliente (bigbank-web)
+    participant API as ContaController
+    participant UC as GerenciarContaUseCase
+    participant TX as SpringTransactionRunner
+    participant DB as H2 / PostgreSQL
+
+    C->>API: GET /api/v1/contas/{destino}/titular-resumo
+    API->>DB: Consulta conta ativa + titular
+    DB-->>API: Nome + CPF mascarado (***.###.###-**)
+    API-->>C: Prévia segura para confirmação
+
+    C->>API: POST /api/v1/contas/transferencias
+    API->>UC: transferir(comando, AtorAutenticado)
+    UC->>TX: execute()
+    TX->>DB: SELECT ... FOR UPDATE (numero_conta ASC)
+    UC->>UC: Valida posse da origem e saldo disponível
+    UC->>DB: Atualiza saldos + INSERT ledger (enviada/recebida)
+    TX-->>UC: COMMIT atômico
+    UC-->>API: transferenciaId
+    API-->>C: 200 OK + Comprovante (transferenciaId)
+```
+
 ```
 bigbank-domain          regras de negócio puras (sem framework)
 bigbank-application     casos de uso e portas (repositórios, hasher, transações)
-bigbank-infrastructure  JPA, Flyway, BCrypt, adaptadores das portas
-bigbank-api             Spring Boot: REST, JWT, RFC 9457, OpenAPI
+bigbank-infrastructure  JPA, Flyway (V1/V2), BCrypt, adaptadores e locks pessimistas
+bigbank-api             Spring Boot: REST, JWT RBAC, RFC 9457, OpenAPI
+bigbank-web             React 19, TypeScript, Vite, Tailwind v4, TanStack Query
 ```
 
 ## Como executar
@@ -99,7 +149,10 @@ A aplicação estará disponível em `http://localhost:5173`.
 
 - `/login` — autenticação JWT (`CLIENTE` e `GESTOR`)
 - `/simulador` — simulador público de empréstimo pela Tabela Price
-- `/app` — Portal do Cliente (saldo consolidado, privacidade de valores, contas, produtos e últimas movimentações)
+- `/app` — Portal do Cliente (saldo consolidado, privacidade de valores, ações rápidas, contas, produtos e últimas movimentações)
+- `/app/contas` — contas e operações com drawers de Depósito, Saque e Transferência Atômica (confirmação via `titular-resumo` + comprovante)
+- `/app/extrato` — extrato paginado com filtros por conta, período e tipo de movimentação
+- `/app/perfil` — visualização de identidade (CPF e data de nascimento somente leitura) e edição cadastral
 - `/backoffice` — Backoffice do Gestor (indicadores executivos, distribuição por tipo e listagens paginadas de clientes e gestores ativos)
 
 ## Autores do projeto original
