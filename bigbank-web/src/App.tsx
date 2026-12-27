@@ -11,6 +11,8 @@ import {
 } from '@/features/auth/RequireAuth';
 import { ClientAccountsPage } from '@/features/client/ClientAccountsPage';
 import { ClientDashboardPage } from '@/features/client/ClientDashboardPage';
+import { ClientProfilePage } from '@/features/client/ClientProfilePage';
+import { ClientStatementPage } from '@/features/client/ClientStatementPage';
 import { GestorDashboardPage } from '@/features/gestor/GestorDashboardPage';
 import { SimulatorPage } from '@/features/simulator/SimulatorPage';
 
@@ -64,6 +66,8 @@ export function App() {
                 <Route element={<AppShell />}>
                   <Route path="/app" element={<ClientDashboardPage />} />
                   <Route path="/app/contas" element={<ClientAccountsPage />} />
+                  <Route path="/app/extrato" element={<ClientStatementPage />} />
+                  <Route path="/app/perfil" element={<ClientProfilePage />} />
                 </Route>
               </Route>
 

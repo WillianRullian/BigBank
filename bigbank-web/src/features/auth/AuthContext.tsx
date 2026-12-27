@@ -44,6 +44,7 @@ export interface AuthContextValue {
   minutesRemaining: number | null;
   signIn: (identificador: string, senha: string) => Promise<UsuarioAutenticado>;
   signOut: () => void;
+  refreshSession: () => Promise<void>;
   retryHydration: () => void;
   clearSessionNotice: () => void;
 }
@@ -329,6 +330,29 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     clearSession(false);
   }, [clearSession]);
 
+  const refreshSession = useCallback(async () => {
+    const activeToken = tokenRef.current;
+    if (!activeToken) {
+      return;
+    }
+    const freshUsuario = await getMe();
+    if (!tokenRef.current || tokenRef.current !== activeToken) {
+      return;
+    }
+    const current = sessionRef.current;
+    if (!current || current.accessToken !== activeToken) {
+      return;
+    }
+    const updated: StoredSession = {
+      accessToken: current.accessToken,
+      expiresAt: current.expiresAt,
+      usuario: freshUsuario,
+    };
+    sessionRef.current = updated;
+    writeStoredSession(updated);
+    setSession(updated);
+  }, []);
+
   const retryHydration = useCallback(() => {
     if (!sessionRef.current) {
       clearSession(false);
@@ -357,6 +381,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       minutesRemaining: session !== null ? expiration.minutesRemaining : null,
       signIn,
       signOut,
+      refreshSession,
       retryHydration,
       clearSessionNotice,
     }),
@@ -368,6 +393,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       sessionExpired,
       signIn,
       signOut,
+      refreshSession,
       retryHydration,
       clearSessionNotice,
     ],
